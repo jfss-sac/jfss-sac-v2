@@ -131,7 +131,7 @@ export function CreateAnnouncementPage() {
         state: {
           notice:
             action === "SUBMIT"
-              ? "Announcement submitted for SAC review. Once posted, it stays up for that week."
+              ? "Announcement submitted for SAC review. Once posted, it stays up through Sunday, then comes down at midnight."
               : "Draft saved.",
         },
       });
@@ -155,8 +155,8 @@ export function CreateAnnouncementPage() {
           <h1>New announcement</h1>
           <p className="lede">
             {isStaff
-              ? "Create a general announcement, or a club announcement for a club you own. Once posted, it stays up for that week (Monday through Sunday)."
-              : "Submit a club announcement for SAC review. Once posted, it stays up for that week (Monday through Sunday)."}
+              ? "Create a general announcement, or a club announcement for a club you own. Once posted, it stays up through Sunday, then comes down at midnight."
+              : "Submit a club announcement for SAC review. Once posted, it stays up through Sunday, then comes down at midnight."}
           </p>
         </div>
       </header>

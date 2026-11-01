@@ -31,8 +31,9 @@ export function getTorontoTomorrowYmd(now = new Date()) {
 }
 
 /**
- * Monday after the Mon–Sun week that contains `ymd`.
- * Posted announcements expire at that Toronto midnight.
+ * Monday after the posting week (Monday–Sunday).
+ * Posted announcements expire at that Toronto midnight, the end of Sunday.
+ * Thursday 2026-10-22 expires Monday 2026-10-26 at midnight.
  */
 export function getAnnouncementWeekRefreshYmd(ymd) {
   const match = YMD_PATTERN.exec(String(ymd || "").trim());
@@ -41,7 +42,8 @@ export function getAnnouncementWeekRefreshYmd(ymd) {
   const utc = new Date(
     Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
   );
-  const isoDow = utc.getUTCDay() === 0 ? 7 : utc.getUTCDay();
+  const sundayBased = utc.getUTCDay();
+  const isoDow = sundayBased === 0 ? 7 : sundayBased;
   return addCalendarDaysYmd(ymd, 8 - isoDow);
 }
 

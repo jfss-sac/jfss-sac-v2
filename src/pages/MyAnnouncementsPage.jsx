@@ -79,8 +79,8 @@ export function MyAnnouncementsPage({ embedded = false }) {
       ) : null}
 
       <p className="muted">
-        Once posted, an announcement stays up for this week (Monday through
-        Sunday) and comes down Monday at midnight.
+        Once posted, an announcement stays up through Sunday, then comes down
+        at midnight.
       </p>
 
       {notice ? (

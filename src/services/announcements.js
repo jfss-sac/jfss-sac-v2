@@ -128,6 +128,7 @@ export async function getPublishedAnnouncements({
     .from("announcements")
     .select(ANNOUNCEMENT_WITH_CLUB)
     .eq("status", "PUBLISHED")
+    .gt("expires_at", new Date().toISOString())
     .order("published_at", { ascending: false })
     .range(offset, offset + limit - 1);
 

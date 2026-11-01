@@ -92,7 +92,7 @@ export function ClubAnnouncementsPanel({
       });
       setSuccess(
         action === "SUBMIT"
-          ? "Announcement submitted for review. Once posted, it stays up for that week."
+          ? "Announcement submitted for review. Once posted, it stays up through Sunday, then comes down at midnight."
           : "Announcement draft saved.",
       );
     } catch (submitError) {
@@ -118,8 +118,8 @@ export function ClubAnnouncementsPanel({
         <h2>Announcement request</h2>
         <p className="muted">
           Use announcements for club news and events. Once posted, the
-          announcement stays up for this week (Monday through Sunday) and
-          comes down Monday at midnight. Choose today to request publish now
+          announcement stays up through Sunday, then comes down at midnight.
+          Choose today to request publish now
           once approved, or a future date to schedule midnight go-live.
         </p>
 

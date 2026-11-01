@@ -68,7 +68,7 @@ export function AdminAnnouncementsPage({ embedded = false }) {
               Review submissions sorted by scheduled posting date.
               Approving a same-day request publishes it immediately; future
               dates go live at midnight on that day. Posted announcements
-              stay up through Sunday and refresh Monday at midnight.
+              stay up through Sunday, then come down at midnight.
             </p>
           </div>
         </header>
@@ -85,8 +85,8 @@ export function AdminAnnouncementsPage({ embedded = false }) {
         <PermissionNotice title="Scheduled posting">
           Choose today to publish when approved, or a future date to
           schedule midnight go-live. Overdue requests can still be approved
-          and go live immediately. Posted announcements stay up for that
-          week.
+          and go live immediately. Posted announcements stay up through
+          Sunday, then come down at midnight.
         </PermissionNotice>
       )}
 

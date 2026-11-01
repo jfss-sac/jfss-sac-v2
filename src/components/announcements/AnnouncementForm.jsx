@@ -178,8 +178,8 @@ export function AnnouncementForm({
         disabled={fieldsDisabled}
         hint={
           isPublishNow
-            ? "Today selected — once approved, this announcement publishes immediately and stays up through Sunday."
-            : "Required to submit. Choose today to request publish now, or a future day to schedule. Posted announcements stay up for that week and come down Monday at midnight."
+            ? "Today selected — once approved, this announcement publishes immediately and stays up through Sunday, then comes down at midnight."
+            : "Required to submit. Choose today to request publish now, or a future day to schedule. Posted announcements stay up through Sunday, then come down at midnight."
         }
       />
 

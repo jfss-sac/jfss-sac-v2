@@ -13,10 +13,11 @@ import {
 } from "./torontoDate";
 
 describe("torontoDate", () => {
-  it("expires announcements on the Monday after their posting week", () => {
+  it("expires announcements at midnight after the posting week's Sunday", () => {
     expect(getAnnouncementWeekRefreshYmd("2026-10-19")).toBe("2026-10-26");
-    expect(getAnnouncementWeekRefreshYmd("2026-10-21")).toBe("2026-10-26");
+    expect(getAnnouncementWeekRefreshYmd("2026-10-22")).toBe("2026-10-26");
     expect(getAnnouncementWeekRefreshYmd("2026-10-25")).toBe("2026-10-26");
+    expect(getAnnouncementWeekRefreshYmd("2026-10-26")).toBe("2026-11-02");
   });
 
   it("adds calendar days across month boundaries", () => {
