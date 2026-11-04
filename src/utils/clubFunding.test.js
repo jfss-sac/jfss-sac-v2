@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateFundingTotal,
   countWords,
+  splitFundingItemText,
   validateFundingForm,
   validateFundingRows,
 } from "./clubFunding.js";
@@ -18,6 +19,40 @@ describe("club funding calculations", () => {
 
   it("counts words without treating repeated whitespace as extra words", () => {
     expect(countWords("  school   community\nbenefit ")).toBe(3);
+  });
+});
+
+describe("funding item links", () => {
+  it("keeps a bare product url as a link", () => {
+    expect(
+      splitFundingItemText(
+        "https://www.amazon.ca/gp/product/B0D3HM9NFW/ref=ox_sc_act_image_1",
+      ),
+    ).toEqual([
+      {
+        type: "url",
+        value:
+          "https://www.amazon.ca/gp/product/B0D3HM9NFW/ref=ox_sc_act_image_1",
+      },
+    ]);
+  });
+
+  it("splits a label from a url and leaves the closing parenthesis as text", () => {
+    expect(
+      splitFundingItemText(
+        "Paper Fasteners (https://www.amazon.ca/dp/B0F2FLKS2T)",
+      ),
+    ).toEqual([
+      { type: "text", value: "Paper Fasteners (" },
+      { type: "url", value: "https://www.amazon.ca/dp/B0F2FLKS2T" },
+      { type: "text", value: ")" },
+    ]);
+  });
+
+  it("leaves descriptions without a link as text", () => {
+    expect(splitFundingItemText("Poster boards")).toEqual([
+      { type: "text", value: "Poster boards" },
+    ]);
   });
 });
 

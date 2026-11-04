@@ -11,6 +11,39 @@ export function countWords(value) {
   return text ? text.split(/\s+/).length : 0;
 }
 
+const FUNDING_URL_PATTERN = /https?:\/\/[^\s<>"']+/gi;
+
+/** Split a cost-row description into plain text and product URLs. */
+export function splitFundingItemText(value) {
+  const input = String(value || "");
+  const parts = [];
+  let lastIndex = 0;
+
+  for (const match of input.matchAll(FUNDING_URL_PATTERN)) {
+    const start = match.index ?? 0;
+    if (start > lastIndex) {
+      parts.push({ type: "text", value: input.slice(lastIndex, start) });
+    }
+
+    let url = match[0];
+    let trailing = "";
+    const punctuation = url.match(/[),.;!?]+$/);
+    if (punctuation) {
+      trailing = punctuation[0];
+      url = url.slice(0, -trailing.length);
+    }
+    if (url) parts.push({ type: "url", value: url });
+    if (trailing) parts.push({ type: "text", value: trailing });
+    lastIndex = start + match[0].length;
+  }
+
+  if (lastIndex < input.length) {
+    parts.push({ type: "text", value: input.slice(lastIndex) });
+  }
+
+  return parts;
+}
+
 function toCents(value) {
   const amount = Number(value);
   return Number.isFinite(amount) ? Math.round(amount * 100) : 0;

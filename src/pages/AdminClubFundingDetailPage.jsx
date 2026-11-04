@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { FundingCostItem } from "../components/clubs/FundingCostItem";
 import { AttachmentPreview } from "../components/ui/AttachmentPreview";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { ErrorMessage } from "../components/ui/ErrorMessage";
@@ -149,7 +150,7 @@ export function AdminClubFundingDetailPage({ embedded = false }) {
 
       {actionError ? <ErrorMessage>{actionError}</ErrorMessage> : null}
 
-      <article className="panel admin-request-card">
+      <article className="panel admin-request-card funding-review-card">
         <dl className="detail-list">
           <div>
             <dt>Applicant</dt>
@@ -174,8 +175,8 @@ export function AdminClubFundingDetailPage({ embedded = false }) {
           <ul className="stack">
             {costRows.map((row, index) => (
               <li className="funding-review-row" key={`${row.item}-${index}`}>
-                <span>{row.item}</span>
-                <span>
+                <FundingCostItem item={row.item} />
+                <span className="funding-review-row__cost">
                   {formatCurrency(row.unit_price)} × {row.quantity}
                 </span>
               </li>

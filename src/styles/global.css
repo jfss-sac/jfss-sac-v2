@@ -2660,12 +2660,68 @@ summary:focus-visible {
   margin-bottom: 0.75rem;
 }
 
+.funding-review-card,
+.funding-review-breakdown,
+.funding-review-breakdown .stack,
+.funding-review-row,
+.funding-review-row__item {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .funding-review-row {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--border);
+}
+
+.funding-review-row__item {
+  flex: 1 1 auto;
+}
+
+.funding-review-row__cost {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.funding-review-item.is-collapsed {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.funding-review-item.is-expanded {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.funding-review-item.is-expanded .text-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.funding-review-link__toggle {
+  display: inline-flex;
+  margin-top: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.funding-review-link__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 4px;
 }
 
 .funding-signature-review__grid {
