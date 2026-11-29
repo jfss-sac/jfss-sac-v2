@@ -1,4 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { GoogleOAuthProvider } from "@react-oauth/google";
+import { Analytics } from "@vercel/analytics/react";
 import { AuthProvider } from "./context/AuthContext";
 import { AuthRedirectProvider } from "./context/AuthRedirectContext";
 import { AppShell } from "./components/layout/AppShell";
@@ -25,9 +27,6 @@ import { MyClubReapplicationsPage } from "./pages/MyClubReapplicationsPage";
 import { MySupervisorRequestsPage } from "./pages/MySupervisorRequestsPage";
 import { MyFundingRequestsPage } from "./pages/MyFundingRequestsPage";
 import { MyEventRequestsPage } from "./pages/MyEventRequestsPage";
-import { MyPromoLunchRequestsPage } from "./pages/MyPromoLunchRequestsPage";
-import { AdminPromoLunchPage } from "./pages/AdminPromoLunchPage";
-import { AdminPromoLunchDetailPage } from "./pages/AdminPromoLunchDetailPage";
 import { MyClubsPage } from "./pages/MyClubsPage";
 import { MyRequestsLayout } from "./components/layout/MyRequestsLayout";
 import { MyClubRequestsLayout } from "./components/layout/MyClubRequestsLayout";
@@ -58,11 +57,26 @@ import { OurTeamPage } from "./pages/OurTeamPage";
 import { EventsPage } from "./pages/EventsPage";
 import { CurrentEventsPage } from "./pages/CurrentEventsPage";
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+function AppProviders({ children }) {
+  if (!GOOGLE_CLIENT_ID) {
+    return children;
+  }
+
+  return (
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+      {children}
+    </GoogleOAuthProvider>
+  );
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AuthRedirectProvider>
+    <AppProviders>
+      <AuthProvider>
+        <BrowserRouter>
+          <AuthRedirectProvider>
           <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />
@@ -185,10 +199,6 @@ export default function App() {
               />
               <Route path="funding" element={<MyFundingRequestsPage />} />
               <Route path="events" element={<MyEventRequestsPage />} />
-              <Route
-                path="promo-lunch"
-                element={<MyPromoLunchRequestsPage />}
-              />
             </Route>
 
             <Route
@@ -243,14 +253,6 @@ export default function App() {
                 <Route
                   path="events/:requestId"
                   element={<AdminClubEventDetailPage embedded />}
-                />
-                <Route
-                  path="promo-lunch"
-                  element={<AdminPromoLunchPage embedded />}
-                />
-                <Route
-                  path="promo-lunch/:requestId"
-                  element={<AdminPromoLunchDetailPage embedded />}
                 />
                 <Route
                   path="announcements"
@@ -390,8 +392,10 @@ export default function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
           </Routes>
-        </AuthRedirectProvider>
-      </BrowserRouter>
-    </AuthProvider>
+          </AuthRedirectProvider>
+          <Analytics />
+        </BrowserRouter>
+      </AuthProvider>
+    </AppProviders>
   );
 }

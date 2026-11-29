@@ -7,6 +7,7 @@ import { LocalFilePreview } from "../ui/LocalFilePreview";
 import { Spinner } from "../ui/Spinner";
 import { TextArea } from "../ui/TextArea";
 import { TextInput } from "../ui/TextInput";
+import { FUNDING_REQUEST_FORM_URL } from "../../config/clubApplications";
 import {
   deleteFundingSignature,
   submitClubFundingRequest,
@@ -49,8 +50,8 @@ function SignatureUpload({
         disabled={disabled}
         files={file}
         buttonLabel="Choose file"
-        emptyLabel="No signature file chosen"
-        hint="Upload an image or PDF containing the signature and date (max 10 MB)."
+        emptyLabel="No form file chosen"
+        hint="Upload the completed signed form as an image or PDF (max 10 MB)."
         error={error}
         onChange={onChange}
       />
@@ -67,14 +68,19 @@ function SignatureUpload({
   );
 }
 
-export function ClubFundingForm({ club, canSubmit = true }) {
+export function ClubFundingForm({
+  club,
+  canSubmit = true,
+  canView = false,
+  blockedMessage,
+  onSubmitted,
+}) {
   const { user } = useAuth();
   const [usageOfFunding, setUsageOfFunding] = useState("");
   const [costRows, setCostRows] = useState([INITIAL_ROW]);
-  const [supervisorSignature, setSupervisorSignature] = useState(null);
-  const [applicantSignature, setApplicantSignature] = useState(null);
+  const [signedForm, setSignedForm] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [signatureErrors, setSignatureErrors] = useState({});
+  const [signatureError, setSignatureError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
   const [error, setError] = useState("");
@@ -102,19 +108,11 @@ export function ClubFundingForm({ club, canSubmit = true }) {
     );
   }
 
-  function updateSignature(kind, file) {
+  function updateSignedForm(file) {
     const validationError = file ? validateFundingSignatureFile(file) : null;
-    setSignatureErrors((current) => ({
-      ...current,
-      [kind]: validationError || "",
-    }));
+    setSignatureError(validationError || "");
     if (validationError) return;
-
-    if (kind === "supervisorSignature") {
-      setSupervisorSignature(file);
-    } else {
-      setApplicantSignature(file);
-    }
+    setSignedForm(file);
   }
 
   async function handleSubmit(event) {
@@ -125,38 +123,25 @@ export function ClubFundingForm({ club, canSubmit = true }) {
     const validation = validateFundingForm({
       usageOfFunding,
       costRows,
-      supervisorSignature,
-      applicantSignature,
+      signedForm,
     });
     setFieldErrors(validation.errors);
-    if (
-      !validation.isValid ||
-      Object.values(signatureErrors).some(Boolean)
-    ) {
+    if (!validation.isValid || signatureError) {
       setError("Please fix the highlighted fields before submitting.");
       return;
     }
 
     const requestId = crypto.randomUUID();
-    let supervisorPath = null;
-    let applicantPath = null;
+    let signedFormPath = null;
     setSubmitting(true);
 
     try {
-      setUploadProgress("Uploading approved supervisor signature…");
-      supervisorPath = await uploadFundingSignature({
+      setUploadProgress("Uploading signed Teacher Approval Form…");
+      signedFormPath = await uploadFundingSignature({
         userId: user.id,
         requestId,
-        kind: "supervisor",
-        file: supervisorSignature,
-      });
-
-      setUploadProgress("Uploading applicant signature…");
-      applicantPath = await uploadFundingSignature({
-        userId: user.id,
-        requestId,
-        kind: "applicant",
-        file: applicantSignature,
+        kind: "form",
+        file: signedForm,
       });
 
       setUploadProgress("Submitting funding request…");
@@ -165,15 +150,15 @@ export function ClubFundingForm({ club, canSubmit = true }) {
         clubId: club.id,
         usageOfFunding,
         costRows,
-        supervisorSignaturePath: supervisorPath,
-        applicantSignaturePath: applicantPath,
+        supervisorSignaturePath: signedFormPath,
+        applicantSignaturePath: signedFormPath,
       });
 
       setSuccess(true);
       setFieldErrors({});
+      onSubmitted?.();
     } catch (submitError) {
-      if (supervisorPath) await deleteFundingSignature(supervisorPath);
-      if (applicantPath) await deleteFundingSignature(applicantPath);
+      if (signedFormPath) await deleteFundingSignature(signedFormPath);
       setError(
         getErrorMessage(submitError, "Could not submit the funding request."),
       );
@@ -183,10 +168,11 @@ export function ClubFundingForm({ club, canSubmit = true }) {
     }
   }
 
-  if (!canSubmit) {
+  if (!canSubmit && !canView) {
     return (
       <p className="muted">
-        Only active club owners can submit funding requests.
+        {blockedMessage ||
+          "Only active club owners can submit funding requests."}
       </p>
     );
   }
@@ -206,8 +192,16 @@ export function ClubFundingForm({ club, canSubmit = true }) {
     );
   }
 
+  const fieldsDisabled = submitting || !canSubmit;
+
   return (
     <div className="stack">
+      {!canSubmit ? (
+        <p className="alert alert--warning" role="status">
+          {blockedMessage ||
+            "Only active club owners can submit funding requests."}
+        </p>
+      ) : null}
       {error ? <ErrorMessage>{error}</ErrorMessage> : null}
 
       <section className="panel funding-guidelines" aria-labelledby="funding-guidelines-title">
@@ -224,7 +218,10 @@ export function ClubFundingForm({ club, canSubmit = true }) {
             Applications over $500.00 must be reviewed by the Principal.
             Clubs can receive up to $500; approval is not guaranteed.
           </li>
-          <li>Funding cannot be used for food or drinks.</li>
+          <li>
+            Funding cannot be used for food or beverages intended for internal
+            club use (e.g., meeting snacks).
+          </li>
           <li>Funding cannot be used for club outfits or clothing.</li>
           <li>
             Funding is exclusively for school-related purposes. Students may
@@ -245,7 +242,7 @@ export function ClubFundingForm({ club, canSubmit = true }) {
             error={fieldErrors.usageOfFunding}
             rows={7}
             required
-            disabled={submitting}
+            disabled={fieldsDisabled}
             hint={`${countWords(usageOfFunding)} / 300 words`}
           />
         </section>
@@ -268,7 +265,7 @@ export function ClubFundingForm({ club, canSubmit = true }) {
                       updateCostRow(index, "item", event.target.value)
                     }
                     error={rowError.item}
-                    disabled={submitting}
+                    disabled={fieldsDisabled}
                     hint="Add a hyperlink if possible."
                   />
                   <TextInput
@@ -282,7 +279,7 @@ export function ClubFundingForm({ club, canSubmit = true }) {
                       updateCostRow(index, "unitPrice", event.target.value)
                     }
                     error={rowError.unitPrice}
-                    disabled={submitting}
+                    disabled={fieldsDisabled}
                   />
                   <TextInput
                     id={`funding-quantity-${club.id}-${index}`}
@@ -295,13 +292,13 @@ export function ClubFundingForm({ club, canSubmit = true }) {
                       updateCostRow(index, "quantity", event.target.value)
                     }
                     error={rowError.quantity}
-                    disabled={submitting}
+                    disabled={fieldsDisabled}
                   />
                   <button
                     type="button"
                     className="button button--secondary"
                     onClick={() => removeCostRow(index)}
-                    disabled={submitting || costRows.length === 1}
+                    disabled={fieldsDisabled || costRows.length === 1}
                   >
                     Remove
                   </button>
@@ -314,7 +311,7 @@ export function ClubFundingForm({ club, canSubmit = true }) {
               type="button"
               className="button button--secondary"
               onClick={addCostRow}
-              disabled={submitting}
+              disabled={fieldsDisabled}
             >
               Add row
             </button>
@@ -332,45 +329,40 @@ export function ClubFundingForm({ club, canSubmit = true }) {
 
         <section className="panel form-stack">
           <h3>Part 4: Staff Supervision &amp; Club Leader Acknowledgement</h3>
-          <p className="muted">
-            Attach each signature together with its date of signature.
+          <p className="muted teacher-supervisor-section__link-line">
+            <a
+              className="text-link"
+              href={FUNDING_REQUEST_FORM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open the Teacher Approval Form
+            </a>
+            {" — complete, sign, and upload the form below."}
           </p>
           <SignatureUpload
-            id={`funding-supervisor-signature-${club.id}`}
-            label="Attach approved supervisor signature and date of signature"
-            file={supervisorSignature}
-            error={
-              signatureErrors.supervisorSignature ||
-              fieldErrors.supervisorSignature
-            }
-            disabled={submitting}
-            onChange={(file) => updateSignature("supervisorSignature", file)}
-            onRemove={() => updateSignature("supervisorSignature", null)}
-          />
-          <SignatureUpload
-            id={`funding-applicant-signature-${club.id}`}
-            label="Attach your signature and date of signature"
-            file={applicantSignature}
-            error={
-              signatureErrors.applicantSignature ||
-              fieldErrors.applicantSignature
-            }
-            disabled={submitting}
-            onChange={(file) => updateSignature("applicantSignature", file)}
-            onRemove={() => updateSignature("applicantSignature", null)}
+            id={`funding-signed-form-${club.id}`}
+            label="Teacher Approval Form attachment"
+            file={signedForm}
+            error={signatureError || fieldErrors.signedForm}
+            disabled={fieldsDisabled}
+            onChange={updateSignedForm}
+            onRemove={() => updateSignedForm(null)}
           />
         </section>
 
-        <div className="button-row">
-          <button
-            type="submit"
-            className="button button--primary"
-            disabled={submitting}
-          >
-            {submitting ? <Spinner size="sm" label="Submitting" /> : null}
-            {submitting ? uploadProgress || "Submitting…" : "Submit funding request"}
-          </button>
-        </div>
+        {canSubmit ? (
+          <div className="button-row">
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={fieldsDisabled}
+            >
+              {submitting ? <Spinner size="sm" label="Submitting" /> : null}
+              {submitting ? uploadProgress || "Submitting…" : "Submit funding request"}
+            </button>
+          </div>
+        ) : null}
       </form>
     </div>
   );

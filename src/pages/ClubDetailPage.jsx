@@ -5,19 +5,25 @@ import { ClubRoleBadge } from "../components/clubs/ClubRoleBadge";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorMessage } from "../components/ui/ErrorMessage";
 import { LoadingScreen } from "../components/ui/LoadingScreen";
+import { OptimizedImage } from "../components/ui/OptimizedImage";
+import { SafeExternalLink } from "../components/ui/SafeExternalLink";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { getClubBySlug } from "../services/clubs";
-import { getApprovedClubPromoLunchConfirmation } from "../services/clubPromoLunch";
 import { getMyMembershipForClub } from "../services/memberships";
 import { isClubOwner } from "../utils/clubPermissions";
 import { getVisibleMeetingSchedule } from "../utils/clubSchedule";
 import { getErrorMessage } from "../utils/errors";
+import {
+  OPTIMIZED_LOGO_WIDTH,
+  OPTIMIZED_PHOTO_WIDTH,
+} from "../utils/optimizedImage";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
+import { safeExternalHref } from "../utils/urls";
 
 export function ClubDetailPage() {
   const { slug } = useParams();
   const { user, isAuthenticated, isAdmin } = useAuth();
   const [club, setClub] = useState(null);
-  const [promoLunchConfirmed, setPromoLunchConfirmed] = useState(false);
   const [membership, setMembership] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -29,7 +35,6 @@ export function ClubDetailPage() {
       setLoading(true);
       setError("");
       setMembership(null);
-      setPromoLunchConfirmed(false);
 
       try {
         const nextClub = await getClubBySlug(slug);
@@ -43,11 +48,6 @@ export function ClubDetailPage() {
         }
 
         setClub(nextClub);
-
-        const promoLunchConfirmation =
-          await getApprovedClubPromoLunchConfirmation(nextClub.id);
-        if (!active) return;
-        setPromoLunchConfirmed(Boolean(promoLunchConfirmation));
 
         if (isAuthenticated && user?.id) {
           try {
@@ -108,19 +108,33 @@ export function ClubDetailPage() {
   const meetingSchedule = getVisibleMeetingSchedule(club.meeting_schedule);
   const showStatus = isAdmin || club.status !== "APPROVED";
   const canManage = isAdmin || isClubOwner(membership?.role);
+  const bannerUrl = safeExternalHref(toSameOriginSupabaseUrl(club.banner_url));
+  const logoUrl = safeExternalHref(toSameOriginSupabaseUrl(club.logo_url));
+  const memberApplyHref = safeExternalHref(club.member_application_url);
+  const execApplyHref = safeExternalHref(club.exec_application_url);
 
   return (
     <div className="page">
       <div className="club-hero">
-        {club.banner_url ? (
-          <img src={club.banner_url} alt="" className="club-hero__banner" />
+        {bannerUrl ? (
+          <OptimizedImage
+            src={bannerUrl}
+            width={OPTIMIZED_PHOTO_WIDTH}
+            alt=""
+            className="club-hero__banner"
+          />
         ) : (
           <div className="club-hero__banner club-hero__banner--fallback" />
         )}
 
         <div className="club-hero__content">
-          {club.logo_url ? (
-            <img src={club.logo_url} alt="" className="club-hero__logo" />
+          {logoUrl ? (
+            <OptimizedImage
+              src={logoUrl}
+              width={OPTIMIZED_LOGO_WIDTH}
+              alt=""
+              className="club-hero__logo"
+            />
           ) : (
             <div
               className="club-hero__logo club-hero__logo--fallback"
@@ -138,39 +152,26 @@ export function ClubDetailPage() {
               {membership ? <ClubRoleBadge role={membership.role} /> : null}
             </div>
             </div>
-            {promoLunchConfirmed ||
-            club.member_application_url ||
-            club.exec_application_url ? (
+            {memberApplyHref || execApplyHref ? (
               <div className="club-hero__actions">
-                {promoLunchConfirmed ? (
-                  <p className="club-promo-confirmation">
-                    Confirmed for Club Promo Lunch
-                  </p>
-                ) : null}
-                {club.member_application_url || club.exec_application_url ? (
-                  <div className="club-hero__applications">
-                    {club.member_application_url ? (
-                      <a
-                        className="button button--primary"
-                        href={club.member_application_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Member Apply
-                      </a>
-                    ) : null}
-                    {club.exec_application_url ? (
-                      <a
-                        className="button button--secondary"
-                        href={club.exec_application_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Exec Apply
-                      </a>
-                    ) : null}
-                  </div>
-                ) : null}
+                <div className="club-hero__applications">
+                  {memberApplyHref ? (
+                    <SafeExternalLink
+                      className="button button--primary"
+                      href={memberApplyHref}
+                    >
+                      Member Apply
+                    </SafeExternalLink>
+                  ) : null}
+                  {execApplyHref ? (
+                    <SafeExternalLink
+                      className="button button--secondary"
+                      href={execApplyHref}
+                    >
+                      Exec Apply
+                    </SafeExternalLink>
+                  ) : null}
+                </div>
               </div>
             ) : null}
           </div>

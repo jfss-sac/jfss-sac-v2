@@ -7,6 +7,7 @@ export function validateClubEventForm(values) {
   const eventStartDate = String(values.eventStartDate || "").trim();
   const eventEndDate = String(values.eventEndDate || "").trim();
   const requestedMaterials = String(values.requestedMaterials || "").trim();
+  const isCharitableEvent = Boolean(values.isCharitableEvent);
 
   if (eventName.length < 2 || eventName.length > 160) {
     errors.eventName = "Event name must be between 2 and 160 characters.";
@@ -29,6 +30,9 @@ export function validateClubEventForm(values) {
     errors.requestedMaterials =
       "Requested materials must be between 2 and 5,000 characters.";
   }
+  if (!values.signedForm) {
+    errors.signedForm = "Attach the signed Event Approval Form.";
+  }
 
   return {
     isValid: Object.keys(errors).length === 0,
@@ -39,6 +43,7 @@ export function validateClubEventForm(values) {
       eventStartDate,
       eventEndDate,
       requestedMaterials,
+      isCharitableEvent,
     },
   };
 }

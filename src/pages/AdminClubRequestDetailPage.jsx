@@ -16,11 +16,13 @@ import {
 } from "../services/clubRequests";
 import { createSignedClubDocumentUrl } from "../services/clubDocuments";
 import { getClubById } from "../services/clubs";
-import { resolveClubLogoUrl } from "../utils/clubMedia";
+import { resolveSignedClubLogoUrl } from "../services/clubLogos";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
 import { formatDate } from "../utils/format";
 import { getErrorMessage } from "../utils/errors";
 import { slugifyClubName } from "../utils/slug";
 import { validateClubSlug } from "../utils/validation";
+import { SafeExternalLink } from "../components/ui/SafeExternalLink";
 
 export function AdminClubRequestDetailPage({ embedded = false }) {
   const { requestId } = useParams();
@@ -58,7 +60,7 @@ export function AdminClubRequestDetailPage({ embedded = false }) {
       }
       setLogoUrl(
         data.logo_storage_path
-          ? await resolveClubLogoUrl(data.logo_storage_path)
+          ? await resolveSignedClubLogoUrl(data.logo_storage_path)
           : null,
       );
       setRequest(data);
@@ -253,6 +255,11 @@ export function AdminClubRequestDetailPage({ embedded = false }) {
               <strong>Leaders:</strong> {request.leader_details}
             </p>
           ) : null}
+          {request.owner_names ? (
+            <p>
+              <strong>Owners:</strong> {request.owner_names}
+            </p>
+          ) : null}
           {request.club_contact_information ? (
             <p>
               <strong>Club contact:</strong> {request.club_contact_information}
@@ -261,27 +268,25 @@ export function AdminClubRequestDetailPage({ embedded = false }) {
           {request.member_application_url ? (
             <p>
               <strong>Member application:</strong>{" "}
-              <a
+              <SafeExternalLink
                 className="text-link"
                 href={request.member_application_url}
-                target="_blank"
-                rel="noreferrer"
+                fallback={<span className="muted">Unsafe link omitted</span>}
               >
                 Open link
-              </a>
+              </SafeExternalLink>
             </p>
           ) : null}
           {request.exec_application_url ? (
             <p>
               <strong>Executive application:</strong>{" "}
-              <a
+              <SafeExternalLink
                 className="text-link"
                 href={request.exec_application_url}
-                target="_blank"
-                rel="noreferrer"
+                fallback={<span className="muted">Unsafe link omitted</span>}
               >
                 Open link
-              </a>
+              </SafeExternalLink>
             </p>
           ) : null}
           {request.instagram_handle ? (
@@ -319,14 +324,13 @@ export function AdminClubRequestDetailPage({ embedded = false }) {
           {request.constitution_url ? (
             <p>
               <strong>Constitution:</strong>{" "}
-              <a
+              <SafeExternalLink
                 className="text-link"
                 href={request.constitution_url}
-                target="_blank"
-                rel="noreferrer"
+                fallback={<span className="muted">Unsafe link omitted</span>}
               >
                 Open link
-              </a>
+              </SafeExternalLink>
             </p>
           ) : null}
           {request.review_notes ? (
@@ -340,7 +344,7 @@ export function AdminClubRequestDetailPage({ embedded = false }) {
           <div className="signed-form-preview">
             <p className="muted">Proposed club logo</p>
             <img
-              src={logoUrl}
+              src={toSameOriginSupabaseUrl(logoUrl) || logoUrl}
               alt="Proposed club logo"
               className="logo-preview"
             />

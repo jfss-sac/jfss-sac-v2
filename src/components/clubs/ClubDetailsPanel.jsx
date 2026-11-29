@@ -20,11 +20,16 @@ import {
 } from "../../services/clubSupervisors";
 import { isClubOwner } from "../../utils/clubPermissions";
 import { getErrorMessage } from "../../utils/errors";
+import {
+  validateOptionalHttpsUrl,
+  validateOwnerNames,
+} from "../../utils/validation";
 
 function ClubDetailsForm({ club, canEdit, onClubUpdated }) {
   const { user } = useAuth();
   const [name, setName] = useState(club?.name || "");
   const [description, setDescription] = useState(club?.description || "");
+  const [ownerNames, setOwnerNames] = useState(club?.owner_names || "");
   const [publicEmail, setPublicEmail] = useState(club?.contact_email || "");
   const [instagramHandle, setInstagramHandle] = useState(
     club?.instagram_handle || "",
@@ -62,17 +67,19 @@ function ClubDetailsForm({ club, canEdit, onClubUpdated }) {
     if (!instagramHandle.trim()) {
       errors.instagramHandle = "Enter the club Instagram handle.";
     }
-    if (
-      memberApplicationUrl.trim() &&
-      !/^https?:\/\/[^\s]+$/.test(memberApplicationUrl.trim())
-    ) {
-      errors.memberApplicationUrl = "Enter a valid member application link.";
-    }
-    if (
-      execApplicationUrl.trim() &&
-      !/^https?:\/\/[^\s]+$/.test(execApplicationUrl.trim())
-    ) {
-      errors.execApplicationUrl = "Enter a valid executive application link.";
+    const memberUrlError = validateOptionalHttpsUrl(memberApplicationUrl, {
+      previous: club?.member_application_url,
+      label: "member application link",
+    });
+    if (memberUrlError) errors.memberApplicationUrl = memberUrlError;
+    const execUrlError = validateOptionalHttpsUrl(execApplicationUrl, {
+      previous: club?.exec_application_url,
+      label: "executive application link",
+    });
+    if (execUrlError) errors.execApplicationUrl = execUrlError;
+    const ownerNamesError = validateOwnerNames(ownerNames, { required: false });
+    if (ownerNamesError) {
+      errors.ownerNames = ownerNamesError;
     }
     return errors;
   }
@@ -105,6 +112,7 @@ function ClubDetailsForm({ club, canEdit, onClubUpdated }) {
         meetingDays,
         meetingTimeDetails,
         meetingLocation,
+        ownerNames,
       });
 
       if (logoFile) {
@@ -127,6 +135,7 @@ function ClubDetailsForm({ club, canEdit, onClubUpdated }) {
           meetingDays,
           meetingTimeDetails,
           meetingLocation,
+          ownerNames,
           logoUrl,
         });
         await removeOldClubProfileLogos({
@@ -177,6 +186,16 @@ function ClubDetailsForm({ club, canEdit, onClubUpdated }) {
           required
           disabled={!canEdit || busy}
           hint="Pitch your club and how it benefits students at JFSS."
+        />
+        <TextArea
+          id="club-owner-names"
+          label="Names of all club owners"
+          value={ownerNames}
+          onChange={(event) => setOwnerNames(event.target.value)}
+          error={fieldErrors.ownerNames}
+          rows={3}
+          disabled={!canEdit || busy}
+          hint="List the full name of every owner. A club may have at most three owners."
         />
         <TextInput
           id="club-public-email"
@@ -377,7 +396,6 @@ export function ClubDetailsPanel({
               {advisors.map((advisor) => (
                 <li key={advisor.id}>
                   <strong>{advisor.supervisor_name}</strong>
-                  <span className="muted"> · {advisor.supervisor_email}</span>
                   <StatusBadge status="APPROVED" />
                 </li>
               ))}
@@ -400,10 +418,12 @@ export function ClubDetailsPanel({
         </section>
       ) : null}
 
-      {!isArchived && (canSubmitSupervisor || requestHistory.length > 0) ? (
+      {!isArchived &&
+      (canSubmitSupervisor || isSacAdmin || requestHistory.length > 0) ? (
         <ClubSupervisorSubmitForm
           club={club}
           canSubmit={canSubmitSupervisor}
+          canView={isSacAdmin}
           onSubmitted={() => {
             setSupervisorNotice(`submitted-${Date.now()}`);
             onSupervisorSubmitted?.();
@@ -419,7 +439,7 @@ export function ClubDetailsPanel({
         </section>
       ) : null}
 
-      {canArchive ? (
+      {canArchive && !isArchived ? (
         <section
           className="panel danger-zone"
           aria-labelledby="owner-archive-title"

@@ -1,5 +1,6 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ClubApplyNotice } from "../components/clubs/ClubApplyNotice";
 import { ClubLogoUpload } from "../components/clubs/ClubLogoUpload";
@@ -15,9 +16,14 @@ import {
   MEETING_DAYS,
   REAPP_LOGO_ALLOWED_TYPES,
   REAPP_LOGO_MAX_BYTES,
+  SIGNED_FORM_ALLOWED_TYPES,
 } from "../config/clubApplications";
 import { supabase } from "../lib/supabase";
 import { validateSignedFormFile } from "../services/clubDocuments";
+import {
+  prepareClubLogoForUpload,
+  validateClubLogoFile,
+} from "../services/clubLogos";
 import {
   listEligibleClubsForReapplication,
   submitClubReapplication,
@@ -25,10 +31,14 @@ import {
 } from "../services/clubReapplications";
 import { getVisibleMeetingSchedule } from "../utils/clubSchedule";
 import { getErrorMessage } from "../utils/errors";
+import { assertFileMatchesDeclaredType } from "../utils/fileMagic";
+import { prepareImageFileForUpload } from "../utils/imageUpload";
+import { validateOptionalHttpsUrl, validateOwnerNames } from "../utils/validation";
 
 const INITIAL = {
   club_id: "",
   description: "",
+  owner_names: "",
   public_email: "",
   instagram_handle: "",
   member_application_url: "",
@@ -48,13 +58,10 @@ function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
 }
 
-function isValidHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
+function isClubIdParam(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    String(value || ""),
+  );
 }
 
 /** Backend still stores short_description separately — derive from the one field. */
@@ -68,12 +75,17 @@ function deriveShortDescription(description) {
 
 export function ClubReapplyPage() {
   const { user, profile } = useAuth();
+  const [searchParams] = useSearchParams();
   const listboxId = useId();
   const comboboxRef = useRef(null);
+  const appliedPresetClubRef = useRef(false);
+  const presetClubId = isClubIdParam(searchParams.get("club"))
+    ? searchParams.get("club")
+    : "";
 
   const [search, setSearch] = useState("");
   const [options, setOptions] = useState([]);
-  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsLoading, setOptionsLoading] = useState(true);
   const [listOpen, setListOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedClub, setSelectedClub] = useState(null);
@@ -163,6 +175,26 @@ export function ClubReapplyPage() {
     }));
   }
 
+  useEffect(() => {
+    if (!presetClubId || appliedPresetClubRef.current || optionsLoading) {
+      return;
+    }
+
+    const match = options.find((club) => club.id === presetClubId);
+    if (match) {
+      appliedPresetClubRef.current = true;
+      selectClub(match);
+      return;
+    }
+
+    if (error) {
+      return;
+    }
+
+    appliedPresetClubRef.current = true;
+    setError("This club is not currently available for re-application.");
+  }, [presetClubId, options, optionsLoading, error]);
+
   function clearClub() {
     setSelectedClub(null);
     setValues((current) => ({
@@ -181,26 +213,25 @@ export function ClubReapplyPage() {
     if (values.description.trim().length < 10) {
       errors.description = "Enter the club description.";
     }
+    const ownerNamesError = validateOwnerNames(values.owner_names);
+    if (ownerNamesError) {
+      errors.owner_names = ownerNamesError;
+    }
     if (!isValidEmail(values.public_email)) {
       errors.public_email = "Enter a valid public club email.";
     }
     if (!values.instagram_handle.trim()) {
       errors.instagram_handle = "Enter the club Instagram handle.";
     }
-    if (
-      values.member_application_url.trim() &&
-      !isValidHttpUrl(values.member_application_url.trim())
-    ) {
-      errors.member_application_url =
-        "Enter a valid member application link.";
-    }
-    if (
-      values.exec_application_url.trim() &&
-      !isValidHttpUrl(values.exec_application_url.trim())
-    ) {
-      errors.exec_application_url =
-        "Enter a valid executive application link.";
-    }
+    const memberUrlError = validateOptionalHttpsUrl(
+      values.member_application_url,
+      { label: "member application link" },
+    );
+    if (memberUrlError) errors.member_application_url = memberUrlError;
+    const execUrlError = validateOptionalHttpsUrl(values.exec_application_url, {
+      label: "executive application link",
+    });
+    if (execUrlError) errors.exec_application_url = execUrlError;
     if (logoFile) {
       if (!REAPP_LOGO_ALLOWED_TYPES.includes(logoFile.type)) {
         errors.logo = "Logo must be JPEG, PNG, or WebP.";
@@ -241,6 +272,23 @@ export function ClubReapplyPage() {
   }
 
   async function uploadFile(bucket, path, file) {
+    const validationError =
+      bucket === CLUB_LOGOS_BUCKET
+        ? validateClubLogoFile(file)
+        : bucket === CLUB_APPLICATION_DOCUMENTS_BUCKET
+          ? validateSignedFormFile(file)
+          : "This file type cannot be uploaded here.";
+    if (validationError) {
+      throw new Error(validationError);
+    }
+
+    await assertFileMatchesDeclaredType(
+      file,
+      bucket === CLUB_LOGOS_BUCKET
+        ? REAPP_LOGO_ALLOWED_TYPES
+        : SIGNED_FORM_ALLOWED_TYPES,
+    );
+
     const { error: uploadError } = await supabase.storage
       .from(bucket)
       .upload(path, file, {
@@ -285,14 +333,15 @@ export function ClubReapplyPage() {
     try {
       if (logoFile) {
         setUploadProgress("Uploading logo…");
+        const preparedLogo = await prepareClubLogoForUpload(logoFile);
         const ext =
-          logoFile.type === "image/png"
+          preparedLogo.type === "image/png"
             ? "png"
-            : logoFile.type === "image/webp"
+            : preparedLogo.type === "image/webp"
               ? "webp"
               : "jpg";
         logoPath = `reapplication-logos/${user.id}/${requestId}/${crypto.randomUUID()}.${ext}`;
-        await uploadFile(CLUB_LOGOS_BUCKET, logoPath, logoFile);
+        await uploadFile(CLUB_LOGOS_BUCKET, logoPath, preparedLogo);
         uploadedFiles.push({
           bucket: CLUB_LOGOS_BUCKET,
           path: logoPath,
@@ -301,23 +350,24 @@ export function ClubReapplyPage() {
 
       if (signedFormFile) {
         setUploadProgress("Uploading teacher supervisor form…");
+        const preparedForm = await prepareImageFileForUpload(signedFormFile);
         const ext =
-          signedFormFile.type === "image/png"
+          preparedForm.type === "image/png"
             ? "png"
-            : signedFormFile.type === "image/webp"
+            : preparedForm.type === "image/webp"
               ? "webp"
               : "jpg";
         const path = `reapplications/${user.id}/${requestId}/${crypto.randomUUID()}.${ext}`;
-        await uploadFile(CLUB_APPLICATION_DOCUMENTS_BUCKET, path, signedFormFile);
+        await uploadFile(CLUB_APPLICATION_DOCUMENTS_BUCKET, path, preparedForm);
         uploadedFiles.push({
           bucket: CLUB_APPLICATION_DOCUMENTS_BUCKET,
           path,
         });
         uploadedAttachments.push({
           storage_path: path,
-          original_filename: signedFormFile.name,
-          mime_type: signedFormFile.type,
-          size_bytes: signedFormFile.size,
+          original_filename: preparedForm.name,
+          mime_type: preparedForm.type,
+          size_bytes: preparedForm.size,
         });
       }
 
@@ -328,6 +378,7 @@ export function ClubReapplyPage() {
         clubId: values.club_id,
         shortDescription: deriveShortDescription(description),
         description,
+        ownerNames: values.owner_names,
         publicEmail: values.public_email.trim().toLowerCase(),
         instagramHandle: values.instagram_handle.trim().replace(/^@+/, ""),
         memberApplicationUrl: values.member_application_url.trim() || null,
@@ -521,6 +572,19 @@ export function ClubReapplyPage() {
           }
         />
 
+        <TextArea
+          id="owner_names"
+          name="owner_names"
+          label="Names of all club owners"
+          required
+          rows={3}
+          value={values.owner_names}
+          onChange={updateField}
+          error={fieldErrors.owner_names}
+          disabled={submitting}
+          hint="List the full name of every owner. A club may have at most three owners."
+        />
+
         <TextInput
           id="public_email"
           name="public_email"
@@ -553,7 +617,7 @@ export function ClubReapplyPage() {
           onChange={updateField}
           error={fieldErrors.member_application_url}
           disabled={submitting}
-          hint="Optional"
+          hint="Optional. Use an https:// link."
         />
 
         <TextInput
@@ -565,7 +629,7 @@ export function ClubReapplyPage() {
           onChange={updateField}
           error={fieldErrors.exec_application_url}
           disabled={submitting}
-          hint="Optional"
+          hint="Optional. Use an https:// link."
         />
 
         <fieldset

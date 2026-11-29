@@ -5,6 +5,9 @@ import {
   REAPP_ATTACHMENT_MAX_BYTES,
 } from "../config/clubApplications";
 import { getErrorMessage, logServiceError } from "../utils/errors";
+import { assertFileMatchesDeclaredType } from "../utils/fileMagic";
+import { prepareImageFileForUpload } from "../utils/imageUpload";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
 
 const SUPERVISOR_REQ_FIELDS = `
   id,
@@ -248,22 +251,25 @@ export async function uploadSupervisorDocument({ userId, requestId, file }) {
   const validationError = validateSupervisorAttachmentFile(file);
   if (validationError) throw new Error(validationError);
 
+  await assertFileMatchesDeclaredType(file, REAPP_ATTACHMENT_ALLOWED_TYPES);
+
+  const uploadFile = await prepareImageFileForUpload(file);
   const ext =
-    file.type === "application/pdf"
+    uploadFile.type === "application/pdf"
       ? "pdf"
-      : file.type === "image/png"
+      : uploadFile.type === "image/png"
         ? "png"
-        : file.type === "image/webp"
+        : uploadFile.type === "image/webp"
           ? "webp"
           : "jpg";
   const path = `supervisor-requests/${userId}/${requestId}/${crypto.randomUUID()}.${ext}`;
 
   const { error } = await supabase.storage
     .from(CLUB_SUPERVISOR_DOCUMENTS_BUCKET)
-    .upload(path, file, {
+    .upload(path, uploadFile, {
       cacheControl: "3600",
       upsert: false,
-      contentType: file.type,
+      contentType: uploadFile.type,
     });
 
   if (error) {
@@ -275,9 +281,9 @@ export async function uploadSupervisorDocument({ userId, requestId, file }) {
 
   return {
     storage_path: path,
-    original_filename: file.name,
-    mime_type: file.type,
-    size_bytes: file.size,
+    original_filename: uploadFile.name,
+    mime_type: uploadFile.type,
+    size_bytes: uploadFile.size,
   };
 }
 
@@ -304,7 +310,7 @@ export async function createSignedSupervisorDocumentUrl(
     );
   }
 
-  return data?.signedUrl ?? null;
+  return toSameOriginSupabaseUrl(data?.signedUrl) ?? null;
 }
 
 /** Default supervisor deadline: now + 7 days (local datetime-local value). */

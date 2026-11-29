@@ -912,6 +912,19 @@ summary:focus-visible {
   cursor: wait;
 }
 
+.sign-in-view__google-gis {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
+.sign-in-view__google-gis > div {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
 .sign-in-view__google-icon {
   flex-shrink: 0;
 }
@@ -1086,10 +1099,14 @@ summary:focus-visible {
 }
 
 .home-page {
-  gap: 1.25rem;
+  gap: 0;
 }
 
-.home-page > *:not(.home-banner) {
+.home-page > * + * {
+  margin-top: 1.25rem;
+}
+
+.home-page > *:not(.home-banner, .home-upcoming) {
   width: min(100% - 2rem, var(--max-width));
   max-width: 100%;
   margin-inline: auto;
@@ -1124,6 +1141,174 @@ summary:focus-visible {
 
 .home-page > .home-banner {
   margin-top: -2rem;
+}
+
+.home-page > .home-upcoming + .home-banner {
+  margin-top: 0;
+}
+
+.home-upcoming {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  max-width: 100%;
+  min-height: 4rem;
+  margin: -2rem 0 0;
+  background:
+    linear-gradient(90deg, #142341, #1f3760 46%, #142341),
+    #17233f;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.52);
+  color: #ffffff;
+  animation: home-upcoming-drop 680ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: top center;
+  will-change: transform, opacity;
+}
+
+@media (max-width: 720px) {
+  .home-upcoming {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .home-upcoming::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes home-upcoming-drop {
+  from {
+    opacity: 0.35;
+    transform: translateY(-105%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-upcoming {
+    animation: none;
+  }
+}
+
+.home-upcoming__inner {
+  width: min(100% - 2rem, var(--max-width));
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-height: 4rem;
+  padding: 0.55rem 0;
+  box-sizing: border-box;
+}
+
+.home-upcoming__event {
+  display: grid;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.home-upcoming__title-line,
+.home-upcoming__countdown,
+.home-upcoming__details,
+.home-upcoming__clubs,
+.home-upcoming__club,
+.home-upcoming__date,
+.home-upcoming__button {
+  display: flex;
+  align-items: center;
+}
+
+.home-upcoming__title-line {
+  margin: 0;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.home-upcoming__countdown {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.home-upcoming__details {
+  justify-content: flex-end;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+
+.home-upcoming__clubs {
+  gap: 0.65rem;
+}
+
+.home-upcoming__club {
+  gap: 0.4rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.home-upcoming__club-logo {
+  display: grid;
+  place-items: center;
+  width: 1.72rem;
+  height: 1.72rem;
+  border-radius: 0.35rem;
+  background: transparent;
+  object-fit: contain;
+}
+
+.home-upcoming__club-logo--letter {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.home-upcoming__date {
+  gap: 0.45rem;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.home-upcoming__date-label {
+  color: rgba(226, 238, 255, 0.78);
+  text-transform: uppercase;
+}
+
+.home-upcoming__button {
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #17345f;
+  font-size: 0.76rem;
+  font-weight: 900;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home-upcoming__button:hover,
+.home-upcoming__button:focus-visible {
+  background: #ffffff;
+  color: #10213d;
 }
 
 .home-banner__waves {
@@ -1196,6 +1381,10 @@ summary:focus-visible {
 
 .narrow-page {
   max-width: 720px;
+}
+
+.club-apply-status {
+  scroll-margin-top: 6rem;
 }
 
 .page-header,
@@ -1292,15 +1481,20 @@ summary:focus-visible {
   align-items: stretch;
 }
 
+.club-explore-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+
 .club-card {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   gap: 1rem;
   padding: 1.1rem;
   height: 100%;
-  max-height: 16.5rem;
+  min-height: 16.5rem;/* Changed max h so it can expand */
   min-width: 0;
-  overflow: hidden;
 }
 
 .club-card__body {
@@ -1308,11 +1502,12 @@ summary:focus-visible {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  justify-content: space-between;/* Spaced out title and other shi */
 }
 
 .club-card__body .text-link {
   margin-top: auto;
+  padding-top: 0.5rem;
   flex-shrink: 0;
 }
 
@@ -1343,6 +1538,7 @@ summary:focus-visible {
   flex-shrink: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1362,6 +1558,7 @@ summary:focus-visible {
   flex-shrink: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
+  line-clamp: 3;
   -webkit-line-clamp: 3;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1370,6 +1567,7 @@ summary:focus-visible {
 
 .club-card .meta-list {
   flex: 1 1 auto;
+  align-content: start;
   min-height: 0;
   margin: 0;
   gap: 0.4rem;
@@ -1377,6 +1575,7 @@ summary:focus-visible {
 }
 
 .club-card .meta-list > div {
+  align-content: start;
   min-width: 0;
 }
 
@@ -1559,19 +1758,117 @@ summary:focus-visible {
 }
 
 .quick-link {
+  position: relative;
   display: block;
-  padding: 1rem 1.1rem;
+  padding: 1rem 2.75rem 1rem 1.1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-muted);
   text-decoration: none;
   font-weight: 700;
   color: var(--text-strong);
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    color 0.18s ease;
 }
 
-.quick-link:hover {
+.quick-link .counsellor-card__arrow {
+  position: absolute;
+  top: 1rem;
+  right: 1.1rem;
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+.quick-link:hover,
+.quick-link:focus-visible {
+  transform: translateY(-2px);
   border-color: var(--primary);
   background: var(--primary-soft);
+  box-shadow: 0 8px 18px rgba(15, 28, 46, 0.1);
+}
+
+.quick-link:hover .counsellor-card__arrow,
+.quick-link:focus-visible .counsellor-card__arrow {
+  opacity: 1;
+  transform: translate(0, 0);
+  color: var(--primary);
+}
+
+.tutors-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tutors-heading__title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.tutors-heading__title h2 {
+  margin-bottom: 0.2rem;
+}
+
+.tutors-heading__schedule {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.tutors-heading__logo {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.tutors-heading__instagram {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border-radius: 999px;
+  color: var(--text-strong);
+  text-decoration: none;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.tutors-heading__instagram-icon {
+  width: 2.55rem;
+  height: 2.55rem;
+  background-color: currentColor;
+  -webkit-mask: url("/images/insta-svg.svg") center / contain no-repeat;
+  mask: url("/images/insta-svg.svg") center / contain no-repeat;
+  transition: transform 0.18s ease;
+}
+
+.tutors-heading__instagram:hover .tutors-heading__instagram-icon,
+.tutors-heading__instagram:focus-visible .tutors-heading__instagram-icon {
+  transform: scale(1.12);
+  background-color: transparent;
+  background-image: linear-gradient(135deg, #833ab4 0%, #c13584 42%, #e1306c 78%, #fd1d1d 100%);
+}
+
+.tutors-heading__instagram:hover,
+.tutors-heading__instagram:focus-visible {
+  transform: translateY(-2px);
+}
+
+.tutors-heading__instagram:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 .stat-value {
@@ -1666,6 +1963,12 @@ summary:focus-visible {
   background: var(--danger-soft);
   border-color: #fecaca;
   color: #7f1d1d;
+}
+
+.alert--info {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 28%, #d9ebf2);
+  color: var(--primary-hover);
 }
 
 .alert--success {
@@ -1978,14 +2281,6 @@ summary:focus-visible {
 .club-hero__owners {
   margin: 0.45rem 0 0;
   color: var(--text-muted);
-}
-
-.club-promo-confirmation {
-  display: inline-block;
-  margin: 0.35rem 0 0;
-  color: #4b9462;
-  font-weight: 700;
-  text-align: right;
 }
 
 .club-details-panel {
@@ -2365,12 +2660,68 @@ summary:focus-visible {
   margin-bottom: 0.75rem;
 }
 
+.funding-review-card,
+.funding-review-breakdown,
+.funding-review-breakdown .stack,
+.funding-review-row,
+.funding-review-row__item {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .funding-review-row {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--border);
+}
+
+.funding-review-row__item {
+  flex: 1 1 auto;
+}
+
+.funding-review-row__cost {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.funding-review-item.is-collapsed {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.funding-review-item.is-expanded {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.funding-review-item.is-expanded .text-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.funding-review-link__toggle {
+  display: inline-flex;
+  margin-top: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.funding-review-link__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 4px;
 }
 
 .funding-signature-review__grid {
@@ -2666,6 +3017,7 @@ button.nav-link {
   min-width: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2693,11 +3045,26 @@ button.nav-link {
 .announcement-card__excerpt {
   margin: 0;
   color: var(--text);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.announcement-card__excerpt--expanded {
+  white-space: pre-wrap;
+}
+
+.announcement-card__more {
+  align-self: flex-start;
+  margin-top: 0.35rem;
+  padding: 0;
+  color: #2c5eb0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.announcement-card__more:hover {
+  text-decoration: underline;
 }
 
 .announcement-card__club {
@@ -3642,6 +4009,63 @@ button.nav-link {
 }
 
 @media (max-width: 720px) {
+  .home-upcoming__inner {
+    width: max-content;
+    margin-inline: 0;
+    padding-inline: 1rem;
+    align-items: center;
+    flex-direction: row;
+    gap: 0.8rem;
+    min-width: 100%;
+    padding-block: 0.48rem;
+  }
+
+  .home-upcoming__event,
+  .home-upcoming__details {
+    box-sizing: border-box;
+  }
+
+  .home-upcoming__details {
+    align-items: center;
+    flex-direction: row;
+    gap: 0.75rem;
+  }
+
+  .home-upcoming__clubs {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .home-upcoming__title-line {
+    font-size: 0.82rem;
+  }
+
+  .home-upcoming__countdown {
+    font-size: 0.78rem;
+  }
+
+  .home-upcoming__club {
+    gap: 0.32rem;
+    font-size: 0.68rem;
+  }
+
+  .home-upcoming__club-logo {
+    width: 1.45rem;
+    height: 1.45rem;
+    border-radius: 0.3rem;
+  }
+
+  .home-upcoming__date {
+    gap: 0.32rem;
+    font-size: 0.7rem;
+  }
+
+  .home-upcoming__button {
+    min-height: 1.75rem;
+    padding: 0 0.7rem;
+    font-size: 0.7rem;
+  }
+
   .home-info-strip {
     grid-template-columns: 1fr;
   }
@@ -3704,6 +4128,14 @@ button.nav-link {
   grid-template-columns: repeat(4, 1fr);
   gap: 24px;
   margin-bottom: 56px;
+}
+
+.member-grid--grade-reps {
+  margin-bottom: 28px;
+}
+
+.grade-reps-elections {
+  margin: 0;
 }
 
 @media (max-width: 900px) {
@@ -3781,7 +4213,7 @@ button.nav-link {
 
 .who-we-are__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 0.75rem;
   margin-left: auto;
@@ -3858,6 +4290,42 @@ button.nav-link {
 @media (max-width: 700px) {
   .who-we-are__top {
     grid-template-columns: 1fr;
+  }
+
+  .officer-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .officer-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+    width: 100%;
+  }
+
+  .officer-list__item {
+    min-width: 0;
+  }
+
+  .officer-list__name {
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+
+  .who-we-are__actions {
+    flex-wrap: nowrap;
+    margin-left: 0;
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .btn-meet-team {
+    flex: 1 1 0;
+    flex-shrink: 1;
+    min-width: 0;
+    padding: 12px 12px;
+    text-align: center;
   }
 }
 
@@ -4249,6 +4717,13 @@ button.nav-link {
   color: #1e2a4a;
   font-size: 0.9rem;
   font-weight: 700;
+  margin: 0;
+}
+
+.event-card__clubs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin: -6px 0 14px;
 }
 
@@ -4259,6 +4734,29 @@ button.nav-link {
   object-fit: cover;
   border-radius: 0.75rem;
   border: 1px solid var(--border);
+}
+
+.clubs-explore-controls {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.clubs-active-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.clubs-active-count__number {
+  color: var(--text-strong);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .clubs-toolbar {
@@ -4273,57 +4771,13 @@ button.nav-link {
   min-width: 0;
 }
 
-@media (min-width: 701px) {
-  .clubs-toolbar .form-field {
-    order: 1;
-  }
-
-  .clubs-toolbar .promo-lunch-filter {
-    order: 2;
-  }
-}
-
-.promo-lunch-filter {
-  min-height: 2.75rem;
-  padding: 0.7rem 1.1rem;
-  color: #4b9462;
-  background: transparent;
-  border: 1px solid #4b9462;
-  border-radius: 999px;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.promo-lunch-filter:hover:not(:disabled) {
-  background: rgba(75, 148, 98, 0.12);
-}
-
-.promo-lunch-filter--active {
-  color: #fff;
-  background: #4b9462;
-}
-
-.promo-lunch-filter--active:hover:not(:disabled) {
-  background: rgba(75, 148, 98, 0.85);
-}
-
-.promo-lunch-filter:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
 @media (max-width: 700px) {
   .clubs-toolbar {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .clubs-toolbar .form-field,
-  .promo-lunch-filter {
+  .clubs-toolbar .form-field {
     width: 100%;
   }
 }

@@ -5,6 +5,9 @@ import {
   SIGNED_FORM_MAX_BYTES,
 } from "../config/clubApplications";
 import { getErrorMessage, logServiceError } from "../utils/errors";
+import { assertFileMatchesDeclaredType } from "../utils/fileMagic";
+import { prepareImageFileForUpload } from "../utils/imageUpload";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
 
 function extensionForMime(mime) {
   if (mime === "image/png") return "png";
@@ -54,19 +57,22 @@ export async function uploadClubApplicationDocument({
     throw new Error("Missing upload destination.");
   }
 
+  await assertFileMatchesDeclaredType(file, SIGNED_FORM_ALLOWED_TYPES);
+
+  const uploadFile = await prepareImageFileForUpload(file);
   const path = buildApplicationDocumentPath({
     folder,
     userId,
     submissionId,
-    file,
+    file: uploadFile,
   });
 
   const { error } = await supabase.storage
     .from(CLUB_APPLICATION_DOCUMENTS_BUCKET)
-    .upload(path, file, {
+    .upload(path, uploadFile, {
       cacheControl: "3600",
       upsert: false,
-      contentType: file.type,
+      contentType: uploadFile.type,
     });
 
   if (error) {
@@ -107,5 +113,5 @@ export async function createSignedClubDocumentUrl(path, expiresIn = 60 * 10) {
     );
   }
 
-  return data?.signedUrl ?? null;
+  return toSameOriginSupabaseUrl(data?.signedUrl) ?? null;
 }

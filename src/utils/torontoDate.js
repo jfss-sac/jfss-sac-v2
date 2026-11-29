@@ -30,6 +30,23 @@ export function getTorontoTomorrowYmd(now = new Date()) {
   return addCalendarDaysYmd(getTorontoTodayYmd(now), 1);
 }
 
+/**
+ * Monday after the posting week (Monday–Sunday).
+ * Posted announcements expire at that Toronto midnight, the end of Sunday.
+ * Thursday 2026-10-22 expires Monday 2026-10-26 at midnight.
+ */
+export function getAnnouncementWeekRefreshYmd(ymd) {
+  const match = YMD_PATTERN.exec(String(ymd || "").trim());
+  if (!match) return "";
+
+  const utc = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  );
+  const sundayBased = utc.getUTCDay();
+  const isoDow = sundayBased === 0 ? 7 : sundayBased;
+  return addCalendarDaysYmd(ymd, 8 - isoDow);
+}
+
 /** Whole calendar days from `fromYmd` to `toYmd` (to - from). */
 export function diffCalendarDaysYmd(fromYmd, toYmd) {
   const from = YMD_PATTERN.exec(String(fromYmd || "").trim());
@@ -59,7 +76,7 @@ export function getPostingUrgency(scheduledYmd, now = new Date()) {
     return {
       days,
       tone: "danger",
-      label: "Past due",
+      label: "Overdue — approve to post now",
     };
   }
   if (days === 0) {

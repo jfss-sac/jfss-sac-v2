@@ -7,6 +7,7 @@ import { resolvePageBanner } from "../../config/pageBanners";
 import { getStudentNumberFromEmail } from "../../utils/domain";
 import { displayName } from "../../utils/format";
 import { rememberAuthReturnTo } from "../../utils/authRedirect";
+import { toSameOriginSupabaseUrl } from "../../utils/proxiedSupabaseUrl";
 
 const navLinks = [
   { to: "/clubs", label: "Clubs" },
@@ -17,12 +18,12 @@ const navLinks = [
 ];
 
 function getAvatarUrl(profile, user) {
-  return (
+  const raw =
     profile?.avatar_url ||
     user?.user_metadata?.avatar_url ||
     user?.user_metadata?.picture ||
-    ""
-  );
+    "";
+  return toSameOriginSupabaseUrl(raw) || "";
 }
 
 function getInitials(name) {
@@ -41,13 +42,8 @@ function getNavRoleLabel({ isSacAdmin }) {
 }
 
 export function AppShell() {
-  const {
-    user,
-    profile,
-    isAuthenticated,
-    canAccessExecDashboard,
-    isSacAdmin,
-  } = useAuth();
+  const { user, profile, isAuthenticated, canAccessExecDashboard, isSacAdmin } =
+    useAuth();
   const location = useLocation();
   const { pathname } = location;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,7 +110,9 @@ export function AppShell() {
 
   return (
     <div className="app-shell">
-      <header className={`site-header${navHidden ? " site-header--hidden" : ""}`}>
+      <header
+        className={`site-header${navHidden ? " site-header--hidden" : ""}`}
+      >
         <div className="site-header__inner">
           <div className="site-header__slot site-header__slot--left">
             <NavLink

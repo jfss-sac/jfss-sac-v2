@@ -7,30 +7,87 @@ import { LocalFilePreview } from "../ui/LocalFilePreview";
 import { Spinner } from "../ui/Spinner";
 import { TextArea } from "../ui/TextArea";
 import { TextInput } from "../ui/TextInput";
+import { EVENT_APPROVAL_FORM_URL } from "../../config/clubApplications";
 import {
   deleteClubEventPhoto,
+  deleteClubEventSignature,
   submitClubEventRequest,
   uploadClubEventPhoto,
+  uploadClubEventSignature,
   validateClubEventPhoto,
+  validateClubEventSignatureFile,
 } from "../../services/clubEvents";
 import { validateClubEventForm } from "../../utils/clubEvents";
 import { getTorontoTodayYmd } from "../../utils/torontoDate";
 import { getErrorMessage } from "../../utils/errors";
 
-export function ClubEventForm({ club, canSubmit = true }) {
+function SignatureUpload({
+  id,
+  label,
+  file,
+  error,
+  disabled,
+  onChange,
+  onRemove,
+}) {
+  return (
+    <div className="stack">
+      <FilePicker
+        id={id}
+        label={label}
+        accept="image/jpeg,image/png,image/webp,application/pdf"
+        required
+        disabled={disabled}
+        files={file}
+        buttonLabel="Choose file"
+        emptyLabel="No form file chosen"
+        hint="Upload the completed signed form as an image or PDF (max 10 MB)."
+        error={error}
+        onChange={onChange}
+      />
+      {file ? (
+        <LocalFilePreview
+          file={file}
+          disabled={disabled}
+          alt={label}
+          removeLabel="Remove file"
+          onRemove={onRemove}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function ClubEventForm({
+  club,
+  canSubmit = true,
+  canView = false,
+  blockedMessage,
+  onSubmitted,
+}) {
   const { user } = useAuth();
   const [eventName, setEventName] = useState("");
   const [eventDescription, setEventDescription] = useState("");
   const [eventStartDate, setEventStartDate] = useState("");
   const [eventEndDate, setEventEndDate] = useState("");
   const [requestedMaterials, setRequestedMaterials] = useState("");
+  const [isCharitableEvent, setIsCharitableEvent] = useState(false);
+  const [signedForm, setSignedForm] = useState(null);
   const [photo, setPhoto] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [signatureError, setSignatureError] = useState("");
   const [photoError, setPhotoError] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
   const [success, setSuccess] = useState(false);
+
+  function updateSignedForm(file) {
+    const nextError = file ? validateClubEventSignatureFile(file) : null;
+    setSignatureError(nextError || "");
+    if (nextError) return;
+    setSignedForm(file);
+  }
 
   function handlePhotoChange(file) {
     const nextError = validateClubEventPhoto(file);
@@ -48,20 +105,30 @@ export function ClubEventForm({ club, canSubmit = true }) {
       eventStartDate,
       eventEndDate,
       requestedMaterials,
+      isCharitableEvent,
+      signedForm,
     });
     setFieldErrors(validation.errors);
     setError("");
 
-    if (!validation.isValid || photoError) {
+    if (!validation.isValid || signatureError || photoError) {
       setError("Please fix the highlighted fields before submitting.");
       return;
     }
 
     const requestId = crypto.randomUUID();
+    let signedFormPath = null;
     let photoPath = null;
     setSubmitting(true);
 
     try {
+      setUploadProgress("Uploading signed Event Approval Form…");
+      signedFormPath = await uploadClubEventSignature({
+        userId: user.id,
+        requestId,
+        file: signedForm,
+      });
+
       if (photo) {
         setUploadProgress("Uploading event photo…");
         photoPath = await uploadClubEventPhoto({
@@ -80,12 +147,16 @@ export function ClubEventForm({ club, canSubmit = true }) {
         eventStartDate: validation.data.eventStartDate,
         eventEndDate: validation.data.eventEndDate,
         requestedMaterials: validation.data.requestedMaterials,
+        isCharitableEvent: validation.data.isCharitableEvent,
+        signedFormStoragePath: signedFormPath,
         photoStoragePath: photoPath,
       });
 
       setSuccess(true);
       setFieldErrors({});
+      onSubmitted?.();
     } catch (submitError) {
+      if (signedFormPath) await deleteClubEventSignature(signedFormPath);
       if (photoPath) await deleteClubEventPhoto(photoPath);
       setError(
         getErrorMessage(submitError, "Could not submit the event proposal."),
@@ -96,10 +167,11 @@ export function ClubEventForm({ club, canSubmit = true }) {
     }
   }
 
-  if (!canSubmit) {
+  if (!canSubmit && !canView) {
     return (
       <p className="muted">
-        Only active club owners can submit event proposals.
+        {blockedMessage ||
+          "Only active club owners can submit event proposals."}
       </p>
     );
   }
@@ -118,8 +190,16 @@ export function ClubEventForm({ club, canSubmit = true }) {
     );
   }
 
+  const fieldsDisabled = submitting || !canSubmit;
+
   return (
     <form className="stack" onSubmit={handleSubmit} noValidate>
+      {!canSubmit ? (
+        <p className="alert alert--warning" role="status">
+          {blockedMessage ||
+            "Only active club owners can submit event proposals."}
+        </p>
+      ) : null}
       {error ? <ErrorMessage>{error}</ErrorMessage> : null}
 
       <section
@@ -141,6 +221,20 @@ export function ClubEventForm({ club, canSubmit = true }) {
           We encourage you to provide as much detail as possible to help us
           review your proposal efficiently.
         </p>
+        <ul>
+          <li>Club fundraisers may only be scheduled for Fridays.</li>
+        </ul>
+        <p>SAC materials available to request:</p>
+        <ul>
+          <li>Freezer</li>
+          <li>Speaker</li>
+          <li>Art supplies</li>
+          <li>Utensils</li>
+          <li>Insulated drink container</li>
+          <li>Jag for events</li>
+          <li>Tap machine (payment)</li>
+          <li>Cash Box/float</li>
+        </ul>
         <p>
           If you have any questions, please contact our club liaisons through
           email or Instagram:
@@ -156,6 +250,26 @@ export function ClubEventForm({ club, canSubmit = true }) {
       </section>
 
       <section className="panel form-stack">
+        <p className="muted teacher-supervisor-section__link-line">
+          <a
+            className="text-link"
+            href={EVENT_APPROVAL_FORM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open the Event Approval Signature Form
+          </a>
+          {" — complete, sign, and upload the form below."}
+        </p>
+        <SignatureUpload
+          id={`event-signed-form-${club.id}`}
+          label="Event Approval Form attachment"
+          file={signedForm}
+          error={signatureError || fieldErrors.signedForm}
+          disabled={fieldsDisabled}
+          onChange={updateSignedForm}
+          onRemove={() => updateSignedForm(null)}
+        />
         <TextInput
           id={`event-club-name-${club.id}`}
           label="Name of club"
@@ -169,7 +283,7 @@ export function ClubEventForm({ club, canSubmit = true }) {
           onChange={(event) => setEventName(event.target.value)}
           error={fieldErrors.eventName}
           required
-          disabled={submitting}
+          disabled={fieldsDisabled}
         />
         <TextArea
           id={`event-description-${club.id}`}
@@ -180,7 +294,7 @@ export function ClubEventForm({ club, canSubmit = true }) {
           hint="Include what the event is and where you would like it to be held."
           rows={7}
           required
-          disabled={submitting}
+          disabled={fieldsDisabled}
         />
         <TextInput
           id={`event-start-date-${club.id}`}
@@ -191,7 +305,7 @@ export function ClubEventForm({ club, canSubmit = true }) {
           error={fieldErrors.eventStartDate}
           min={getTorontoTodayYmd()}
           required
-          disabled={submitting}
+          disabled={fieldsDisabled}
         />
         <TextInput
           id={`event-end-date-${club.id}`}
@@ -202,7 +316,7 @@ export function ClubEventForm({ club, canSubmit = true }) {
           error={fieldErrors.eventEndDate}
           min={eventStartDate || getTorontoTodayYmd()}
           required
-          disabled={submitting}
+          disabled={fieldsDisabled}
         />
         <TextArea
           id={`event-materials-${club.id}`}
@@ -213,8 +327,19 @@ export function ClubEventForm({ club, canSubmit = true }) {
           hint="For example: tables, chairs, or other school equipment."
           rows={4}
           required
-          disabled={submitting}
+          disabled={fieldsDisabled}
         />
+        <label className="checkbox" htmlFor={`event-charitable-${club.id}`}>
+          <input
+            id={`event-charitable-${club.id}`}
+            type="checkbox"
+            name="is_charitable_event"
+            checked={isCharitableEvent}
+            onChange={(event) => setIsCharitableEvent(event.target.checked)}
+            disabled={fieldsDisabled}
+          />
+          Is this a charitable event?
+        </label>
         <FilePicker
           id={`event-photo-${club.id}`}
           label="Event photo"
@@ -224,14 +349,14 @@ export function ClubEventForm({ club, canSubmit = true }) {
           emptyLabel="No photo chosen"
           hint="Optional. JPEG, PNG, or WebP up to 10 MB."
           error={photoError}
-          disabled={submitting}
+          disabled={fieldsDisabled}
           onChange={handlePhotoChange}
         />
         {photo ? (
           <LocalFilePreview
             file={photo}
             alt="Selected event photo"
-            disabled={submitting}
+            disabled={fieldsDisabled}
             removeLabel="Remove photo"
             onRemove={() => {
               setPhoto(null);
@@ -242,16 +367,18 @@ export function ClubEventForm({ club, canSubmit = true }) {
       </section>
 
       {uploadProgress ? <p className="form-hint">{uploadProgress}</p> : null}
-      <div className="button-row">
-        <button
-          type="submit"
-          className="button button--primary"
-          disabled={submitting}
-        >
-          {submitting ? <Spinner size="sm" label="Submitting" /> : null}
-          Submit event proposal
-        </button>
-      </div>
+      {canSubmit ? (
+        <div className="button-row">
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={fieldsDisabled}
+          >
+            {submitting ? <Spinner size="sm" label="Submitting" /> : null}
+            Submit event proposal
+          </button>
+        </div>
+      ) : null}
     </form>
   );
 }

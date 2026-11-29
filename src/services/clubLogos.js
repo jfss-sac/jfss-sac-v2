@@ -5,6 +5,14 @@ import {
   REAPP_LOGO_MAX_BYTES,
 } from "../config/clubApplications";
 import { getErrorMessage, logServiceError } from "../utils/errors";
+import { assertFileMatchesDeclaredType } from "../utils/fileMagic";
+import {
+  CLUB_LOGO_MAX_EDGE,
+  downscaleImageForDisplay,
+  prepareImageFileForUpload,
+} from "../utils/imageUpload";
+import { resolveClubLogoUrl } from "../utils/clubMedia";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
 
 function extensionForMime(mime) {
   if (mime === "image/png") return "png";
@@ -28,6 +36,12 @@ export function validateClubLogoFile(file) {
   return null;
 }
 
+export async function prepareClubLogoForUpload(file) {
+  return prepareImageFileForUpload(
+    await downscaleImageForDisplay(file, CLUB_LOGO_MAX_EDGE),
+  );
+}
+
 export function buildClubProfileLogoPath({ userId, clubId, file }) {
   const ext = extensionForMime(file.type);
   return `club-profile-logos/${userId}/${clubId}/${crypto.randomUUID()}.${ext}`;
@@ -48,14 +62,17 @@ export async function uploadClubLogo({ userId, clubId, file }) {
     throw new Error("Missing upload destination for club logo.");
   }
 
-  const path = buildClubProfileLogoPath({ userId, clubId, file });
+  await assertFileMatchesDeclaredType(file, REAPP_LOGO_ALLOWED_TYPES);
+
+  const uploadFile = await prepareClubLogoForUpload(file);
+  const path = buildClubProfileLogoPath({ userId, clubId, file: uploadFile });
 
   const { error } = await supabase.storage
     .from(CLUB_LOGOS_BUCKET)
-    .upload(path, file, {
+    .upload(path, uploadFile, {
       cacheControl: "3600",
       upsert: false,
-      contentType: file.type,
+      contentType: uploadFile.type,
     });
 
   if (error) {
@@ -63,7 +80,7 @@ export async function uploadClubLogo({ userId, clubId, file }) {
     throw new Error(
       getErrorMessage(
         error,
-        "Could not upload the club logo. If this keeps failing, apply the latest Supabase migrations.",
+        "Could not upload the club logo.",
       ),
     );
   }
@@ -114,13 +131,20 @@ export async function uploadNewClubLogo({ userId, requestId, file }) {
     throw new Error("Missing upload destination for club logo.");
   }
 
-  const path = buildNewClubApplicationLogoPath({ userId, requestId, file });
+  await assertFileMatchesDeclaredType(file, REAPP_LOGO_ALLOWED_TYPES);
+
+  const uploadFile = await prepareClubLogoForUpload(file);
+  const path = buildNewClubApplicationLogoPath({
+    userId,
+    requestId,
+    file: uploadFile,
+  });
   const { error } = await supabase.storage
     .from(CLUB_LOGOS_BUCKET)
-    .upload(path, file, {
+    .upload(path, uploadFile, {
       cacheControl: "3600",
       upsert: false,
-      contentType: file.type,
+      contentType: uploadFile.type,
     });
 
   if (error) {
@@ -143,4 +167,22 @@ export async function deleteClubLogo(path) {
   if (error) {
     logServiceError("deleteClubLogo", error);
   }
+}
+
+/** Signed URL for unpublished logos (admin review). Do not use on public pages. */
+export async function resolveSignedClubLogoUrl(logoUrl) {
+  if (!logoUrl || typeof logoUrl !== "string") return null;
+
+  const trimmed = logoUrl.trim();
+  if (!trimmed) return null;
+
+  if (/^https:\/\//i.test(trimmed)) {
+    return resolveClubLogoUrl(trimmed);
+  }
+
+  const { data, error } = await supabase.storage
+    .from(CLUB_LOGOS_BUCKET)
+    .createSignedUrl(trimmed, 60 * 60);
+
+  return error ? null : toSameOriginSupabaseUrl(data?.signedUrl) || null;
 }

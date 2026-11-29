@@ -1,3 +1,5 @@
+import { CLUB_APPLICATION_SCHOOL_YEAR } from "../config/clubApplications";
+
 export const CLUB_ROLE_ORDER = {
   OWNER: 0,
   EXEC: 1,
@@ -31,19 +33,97 @@ export function isClubOwner(role) {
   return role === "OWNER";
 }
 
-/** Active OWNER may archive a club (never permanently delete). */
-export function canArchiveOwnedClub({
+/** Approved clubs the user currently owns (for event/funding/supervisor forms). */
+export function getOwnedApprovedClubs(memberships = []) {
+  return (memberships || [])
+    .filter((membership) => canSubmitClubRequestFormsFromMembership(membership))
+    .map((membership) => membership.clubs)
+    .filter(Boolean);
+}
+
+export function getMembershipAnnualStatus(
+  membership,
+  schoolYear = CLUB_APPLICATION_SCHOOL_YEAR,
+) {
+  const years = membership?.clubs?.club_school_years;
+  if (Array.isArray(years)) {
+    return years.find((row) => row.school_year === schoolYear)?.status ?? null;
+  }
+  return membership?.annualStatus ?? null;
+}
+
+/** Official, currently active clubs may submit event/funding forms. */
+export function canSubmitClubRequestForms({
   clubRole,
   membershipStatus,
   annualStatus,
-}) {
+  clubStatus,
+  deletedAt = null,
+} = {}) {
+  if (deletedAt) return false;
+  if (clubStatus && clubStatus !== "APPROVED") return false;
   if (!isClubOwner(clubRole) || membershipStatus !== "ACTIVE") {
     return false;
   }
 
-  return (
-    annualStatus === "ACTIVE" || annualStatus === "PENDING_SUPERVISOR"
-  );
+  return annualStatus === "ACTIVE";
+}
+
+export function canSubmitClubRequestFormsFromMembership(membership) {
+  return canSubmitClubRequestForms({
+    clubRole: membership?.role,
+    membershipStatus: membership?.status,
+    annualStatus: getMembershipAnnualStatus(membership),
+    clubStatus: membership?.clubs?.status,
+    deletedAt: membership?.clubs?.deleted_at,
+  });
+}
+
+export function getClubRequestBlockedMessage({
+  clubStatus,
+  annualStatus,
+  noun = "requests",
+  isSacAdmin = false,
+} = {}) {
+  if (clubStatus === "ARCHIVED") {
+    return `Archived clubs cannot submit ${noun}.`;
+  }
+  if (annualStatus === "PENDING_SUPERVISOR") {
+    return `This club is not officially on the site yet. ${capitalize(noun)} unlock after teacher supervisor approval.`;
+  }
+  if (isSacAdmin) {
+    return `You can view this form, but only an active owner of this club can submit ${noun}.`;
+  }
+  return `Only an active owner of an officially active club can submit ${noun}.`;
+}
+
+function capitalize(value) {
+  const text = String(value || "");
+  if (!text) return text;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Active OWNER or site admin may archive a club (never permanently delete). */
+export function canArchiveOwnedClub({
+  clubRole,
+  membershipStatus,
+  annualStatus,
+  clubStatus,
+  isSacAdmin = false,
+}) {
+  if (clubStatus === "ARCHIVED") {
+    return false;
+  }
+
+  if (isSacAdmin) {
+    return true;
+  }
+
+  if (!isClubOwner(clubRole) || membershipStatus !== "ACTIVE") {
+    return false;
+  }
+
+  return annualStatus === "ACTIVE" || annualStatus === "PENDING_SUPERVISOR";
 }
 
 export function isClubExec(role) {

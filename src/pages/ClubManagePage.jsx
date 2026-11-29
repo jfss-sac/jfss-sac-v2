@@ -14,7 +14,6 @@ import { ClubAnnouncementsPanel } from "../components/clubs/ClubAnnouncementsPan
 import { ClubDetailsPanel } from "../components/clubs/ClubDetailsPanel";
 import { ClubEventForm } from "../components/clubs/ClubEventForm";
 import { ClubFundingForm } from "../components/clubs/ClubFundingForm";
-import { ClubPromoLunchForm } from "../components/clubs/ClubPromoLunchForm";
 import { ClubManageTabs } from "../components/clubs/ClubManageTabs";
 import { ClubPeoplePanel } from "../components/clubs/ClubPeoplePanel";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
@@ -39,6 +38,8 @@ import {
 import {
   canArchiveOwnedClub,
   canSearchStudents,
+  canSubmitClubRequestForms,
+  getClubRequestBlockedMessage,
   getAddableRoles,
   isClubOwner,
 } from "../utils/clubPermissions";
@@ -58,8 +59,8 @@ function annualStatusLabel(status, overdue) {
 export function ClubManagePage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { user, isSacAdmin, isAdmin, isFacultyAdvisor } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user, isSacAdmin, isAdmin } = useAuth();
 
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = searchParams.get("tab");
@@ -69,7 +70,6 @@ export function ClubManagePage() {
       "announcements",
       "funding",
       "events",
-      "promoLunch",
     ].includes(requestedTab)
       ? requestedTab
       : "details";
@@ -205,12 +205,45 @@ export function ClubManagePage() {
     clubRole: membership?.role,
     membershipStatus: membership?.status,
     annualStatus: annual?.status,
+    clubStatus: club?.status,
+    isSacAdmin,
   });
   const canOwnerWithdrawPending =
     isPendingSupervisor &&
     isClubOwner(membership?.role) &&
     membership?.status === "ACTIVE" &&
     Boolean(approvedReappId);
+
+  const canSubmitRequests = canSubmitClubRequestForms({
+    clubRole: membership?.role,
+    membershipStatus: membership?.status,
+    annualStatus: annual?.status,
+    clubStatus: club?.status,
+    deletedAt: club?.deleted_at,
+  });
+  const canViewRequests = isSacAdmin || canSubmitRequests;
+  const requestBlockedMessage = getClubRequestBlockedMessage({
+    clubStatus: club?.status,
+    annualStatus: annual?.status,
+    noun: "requests",
+    isSacAdmin,
+  });
+
+  function handleTabChange(tab) {
+    setActiveTab(tab);
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (tab === "details") {
+          next.delete("tab");
+        } else {
+          next.set("tab", tab);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }
 
   if (loading) {
     return <LoadingScreen message="Loading club management…" />;
@@ -278,10 +311,10 @@ export function ClubManagePage() {
               : "Pending Teacher Supervisor"}
           </strong>
           <p>
-            This club is not public in Explore. Announcements and funding
-            requests stay blocked until SAC approves at least one teacher
-            supervisor. Owners may still manage members and submit supervisor
-            information.
+            This club is not public in Explore. Funding, events,
+            and announcements stay blocked until SAC approves at least one
+            teacher supervisor. Owners may still manage members and submit
+            supervisor information.
           </p>
         </div>
       ) : null}
@@ -295,7 +328,7 @@ export function ClubManagePage() {
 
       {error ? <ErrorMessage>{error}</ErrorMessage> : null}
 
-      <ClubManageTabs activeTab={activeTab} onChange={setActiveTab} />
+      <ClubManageTabs activeTab={activeTab} onChange={handleTabChange} />
 
       {activeTab === "details" ? (
         <ClubDetailsPanel
@@ -379,7 +412,6 @@ export function ClubManagePage() {
           membership={membership}
           annual={annual}
           isSacAdmin={isSacAdmin}
-          isFacultyAdvisor={isFacultyAdvisor}
         />
       ) : null}
 
@@ -393,15 +425,14 @@ export function ClubManagePage() {
           <section className="panel">
             <h2>Funding request</h2>
             <p className="muted">
-              Request school-related materials for your club. Food, drinks,
-              and clothing are not eligible.
+              Request school-related materials for your club. Food or
+              beverages for internal club use and clothing are not eligible.
             </p>
             <ClubFundingForm
               club={club}
-              canSubmit={
-                isClubOwner(membership?.role) &&
-                membership?.status === "ACTIVE"
-              }
+              canSubmit={canSubmitRequests}
+              canView={canViewRequests}
+              blockedMessage={requestBlockedMessage}
             />
           </section>
         </div>
@@ -421,36 +452,9 @@ export function ClubManagePage() {
             </p>
             <ClubEventForm
               club={club}
-              canSubmit={
-                isClubOwner(membership?.role) &&
-                membership?.status === "ACTIVE" &&
-                annual?.status === "ACTIVE"
-              }
-            />
-          </section>
-        </div>
-      ) : null}
-
-      {activeTab === "promoLunch" ? (
-        <div
-          id="manage-panel-promoLunch"
-          role="tabpanel"
-          aria-labelledby="manage-tab-promoLunch"
-          className="stack"
-        >
-          <section className="panel">
-            <h2>Club Promo Lunch sign-up</h2>
-            <p className="muted">
-              Submit your club&apos;s booth information for review and
-              confirmation.
-            </p>
-            <ClubPromoLunchForm
-              club={club}
-              canSubmit={
-                isClubOwner(membership?.role) &&
-                membership?.status === "ACTIVE" &&
-                annual?.status === "ACTIVE"
-              }
+              canSubmit={canSubmitRequests}
+              canView={canViewRequests}
+              blockedMessage={requestBlockedMessage}
             />
           </section>
         </div>
@@ -461,7 +465,7 @@ export function ClubManagePage() {
         club={club}
         onClose={() => setArchiveOpen(false)}
         onSuccess={({ clubName, outcome }) => {
-          navigate("/clubs/my-clubs", {
+          navigate("/clubs", {
             replace: true,
             state: {
               notice: archiveSuccessNotice(clubName, outcome),

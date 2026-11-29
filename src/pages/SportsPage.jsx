@@ -8,6 +8,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { ErrorMessage } from "../components/ui/ErrorMessage";
 import { LoadingScreen } from "../components/ui/LoadingScreen";
+import { OptimizedImage } from "../components/ui/OptimizedImage";
 import {
   createAthleteOfTheMonth,
   deleteAthleteOfTheMonth,
@@ -16,6 +17,8 @@ import {
   canManageAthletesEmail,
   validateAthletePhoto,
 } from "../services/athletes";
+import { OPTIMIZED_PHOTO_WIDTH } from "../utils/optimizedImage";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
 
 const ATHLETE_PLACEHOLDER_COLORS = [
   "#1e2a4a",
@@ -113,7 +116,9 @@ const sportsTeams = [
 ];
 
 function AthleteCard({ athlete, index, onRemove }) {
-  const photo = getAthletePhotoUrl(athlete.photo_storage_path);
+  const photo = toSameOriginSupabaseUrl(
+    getAthletePhotoUrl(athlete.photo_storage_path),
+  );
 
   return (
     <div className="athlete-card" data-athlete-card-id={athlete.id}>
@@ -128,8 +133,9 @@ function AthleteCard({ athlete, index, onRemove }) {
         </button>
       ) : null}
       {photo ? (
-        <img
+        <OptimizedImage
           src={photo}
+          width={OPTIMIZED_PHOTO_WIDTH}
           alt={athlete.name}
           className="athlete-card__photo"
         />

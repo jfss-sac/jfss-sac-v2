@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { FundingCostItem } from "../components/clubs/FundingCostItem";
 import { AttachmentPreview } from "../components/ui/AttachmentPreview";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { ErrorMessage } from "../components/ui/ErrorMessage";
@@ -149,7 +150,7 @@ export function AdminClubFundingDetailPage({ embedded = false }) {
 
       {actionError ? <ErrorMessage>{actionError}</ErrorMessage> : null}
 
-      <article className="panel admin-request-card">
+      <article className="panel admin-request-card funding-review-card">
         <dl className="detail-list">
           <div>
             <dt>Applicant</dt>
@@ -174,8 +175,8 @@ export function AdminClubFundingDetailPage({ embedded = false }) {
           <ul className="stack">
             {costRows.map((row, index) => (
               <li className="funding-review-row" key={`${row.item}-${index}`}>
-                <span>{row.item}</span>
-                <span>
+                <FundingCostItem item={row.item} />
+                <span className="funding-review-row__cost">
                   {formatCurrency(row.unit_price)} × {row.quantity}
                 </span>
               </li>
@@ -188,16 +189,15 @@ export function AdminClubFundingDetailPage({ embedded = false }) {
         </section>
 
         <section className="funding-signature-review">
-          <h3>Signatures</h3>
-          <div className="funding-signature-review__grid">
-            <div>
-              <h4>Approved supervisor signature and date</h4>
-              <AttachmentPreview
-                path={request.supervisor_signature_path}
-                getSignedUrl={createSignedFundingSignatureUrl}
-                alt="Approved supervisor signature and date"
-              />
-            </div>
+          <h3>Teacher Approval Form</h3>
+          <AttachmentPreview
+            path={request.supervisor_signature_path}
+            getSignedUrl={createSignedFundingSignatureUrl}
+            alt="Signed Teacher Approval Form"
+          />
+          {request.applicant_signature_path &&
+          request.applicant_signature_path !==
+            request.supervisor_signature_path ? (
             <div>
               <h4>Applicant signature and date</h4>
               <AttachmentPreview
@@ -206,7 +206,7 @@ export function AdminClubFundingDetailPage({ embedded = false }) {
                 alt="Applicant signature and date"
               />
             </div>
-          </div>
+          ) : null}
         </section>
 
         {request.review_notes ? (

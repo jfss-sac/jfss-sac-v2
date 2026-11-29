@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addCalendarDaysYmd,
+  getAnnouncementWeekRefreshYmd,
   diffCalendarDaysYmd,
   getAutomaticSchoolDay,
   getPostingUrgency,
@@ -12,6 +13,13 @@ import {
 } from "./torontoDate";
 
 describe("torontoDate", () => {
+  it("expires announcements at midnight after the posting week's Sunday", () => {
+    expect(getAnnouncementWeekRefreshYmd("2026-10-19")).toBe("2026-10-26");
+    expect(getAnnouncementWeekRefreshYmd("2026-10-22")).toBe("2026-10-26");
+    expect(getAnnouncementWeekRefreshYmd("2026-10-25")).toBe("2026-10-26");
+    expect(getAnnouncementWeekRefreshYmd("2026-10-26")).toBe("2026-11-02");
+  });
+
   it("adds calendar days across month boundaries", () => {
     expect(addCalendarDaysYmd("2026-01-31", 1)).toBe("2026-02-01");
     expect(addCalendarDaysYmd("2026-02-28", 1)).toBe("2026-03-01");
@@ -20,6 +28,13 @@ describe("torontoDate", () => {
   it("diffs calendar days", () => {
     expect(diffCalendarDaysYmd("2026-08-04", "2026-08-05")).toBe(1);
     expect(diffCalendarDaysYmd("2026-08-04", "2026-08-08")).toBe(4);
+  });
+
+  it("drops remaining days by one when Toronto today advances", () => {
+    const eventDate = "2026-10-21";
+
+    expect(diffCalendarDaysYmd("2026-10-08", eventDate)).toBe(13);
+    expect(diffCalendarDaysYmd("2026-10-09", eventDate)).toBe(12);
   });
 
   it("computes urgency labels from remaining days", () => {

@@ -1,5 +1,12 @@
 import { supabase } from "../lib/supabase";
 import { getErrorMessage, logServiceError } from "../utils/errors";
+import { assertFileMatchesDeclaredType } from "../utils/fileMagic";
+import {
+  DISPLAY_PHOTO_MAX_EDGE,
+  downscaleImageForDisplay,
+  prepareImageFileForUpload,
+} from "../utils/imageUpload";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
 
 export const ATHLETE_PHOTOS_BUCKET = "athlete-photos";
 export const ATHLETE_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
@@ -57,7 +64,7 @@ export function getAthletePhotoUrl(path) {
   const { data } = supabase.storage
     .from(ATHLETE_PHOTOS_BUCKET)
     .getPublicUrl(path);
-  return data?.publicUrl || null;
+  return toSameOriginSupabaseUrl(data?.publicUrl) || null;
 }
 
 export async function getAthletesOfTheMonth() {
@@ -96,12 +103,16 @@ export async function createAthleteOfTheMonth({
 
   let photoStoragePath = null;
   if (photoFile) {
-    photoStoragePath = buildAthletePhotoPath(userId, photoFile);
+    await assertFileMatchesDeclaredType(photoFile, ATHLETE_PHOTO_ALLOWED_TYPES);
+    const uploadFile = await prepareImageFileForUpload(
+      await downscaleImageForDisplay(photoFile, DISPLAY_PHOTO_MAX_EDGE),
+    );
+    photoStoragePath = buildAthletePhotoPath(userId, uploadFile);
     const { error: uploadError } = await supabase.storage
       .from(ATHLETE_PHOTOS_BUCKET)
-      .upload(photoStoragePath, photoFile, {
+      .upload(photoStoragePath, uploadFile, {
         cacheControl: "3600",
-        contentType: photoFile.type,
+        contentType: uploadFile.type,
         upsert: false,
       });
 

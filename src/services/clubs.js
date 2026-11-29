@@ -1,12 +1,15 @@
 import { supabase } from "../lib/supabase";
 import { resolveClubLogoUrl } from "../utils/clubMedia";
+import { toSameOriginSupabaseUrl } from "../utils/proxiedSupabaseUrl";
 import { getErrorMessage, logServiceError } from "../utils/errors";
+import { isSafeExternalHref } from "../utils/urls";
 
-async function withResolvedLogo(club) {
+function withResolvedLogo(club) {
   if (!club) return club;
   return {
     ...club,
-    logo_url: await resolveClubLogoUrl(club.logo_url),
+    logo_url: resolveClubLogoUrl(club.logo_url),
+    banner_url: toSameOriginSupabaseUrl(club.banner_url) ?? null,
   };
 }
 
@@ -27,6 +30,7 @@ const CLUB_FIELDS = `
   meeting_time_details,
   member_application_url,
   exec_application_url,
+  owner_names,
   status,
   creation_origin,
   deleted_at,
@@ -92,20 +96,10 @@ export async function getApprovedClubs() {
       short_description,
       description,
       logo_url,
-      banner_url,
       contact_email,
       instagram_handle,
       meeting_location,
-      meeting_schedule,
-      meeting_frequency,
-      meeting_days,
-      meeting_time_details,
-      club_record_status,
-      school_year,
-      annual_status,
-      activated_at,
-      created_at,
-      updated_at
+      meeting_schedule
     `,
     )
     .order("name", { ascending: true });
@@ -115,14 +109,10 @@ export async function getApprovedClubs() {
     throw new Error(getErrorMessage(error, "Could not load approved clubs."));
   }
 
-  return Promise.all(
-    (data ?? []).map((row) =>
-      withResolvedLogo({
-        ...row,
-        status: row.club_record_status || "APPROVED",
-      }),
-    ),
-  );
+  return (data ?? []).map((row) => ({
+    ...row,
+    status: "APPROVED",
+  }));
 }
 
 export async function getClubAnnualState(clubId) {
@@ -147,7 +137,11 @@ export async function getClubAnnualState(clubId) {
 }
 
 export async function getCurrentClubSchoolYear() {
-  const { data, error } = await supabase.rpc("get_current_club_school_year");
+  const { data, error } = await supabase.rpc(
+    "get_current_club_school_year",
+    {},
+    { get: true },
+  );
   if (error) {
     logServiceError("getCurrentClubSchoolYear", error);
     return "2026-2027";
@@ -167,7 +161,7 @@ export async function getClubBySlug(slug) {
     throw new Error(getErrorMessage(error, "Could not load this club."));
   }
 
-  return await withResolvedLogo(data);
+  return withResolvedLogo(data);
 }
 
 export async function getClubById(clubId) {
@@ -182,7 +176,7 @@ export async function getClubById(clubId) {
     throw new Error(getErrorMessage(error, "Could not load this club."));
   }
 
-  return await withResolvedLogo(data);
+  return withResolvedLogo(data);
 }
 
 /**
@@ -206,6 +200,7 @@ export async function updateOwnedClubProfile(clubId, values) {
     String(values?.memberApplicationUrl ?? "").trim() || null;
   const execApplicationUrl =
     String(values?.execApplicationUrl ?? "").trim() || null;
+  const ownerNames = String(values?.ownerNames ?? "").trim() || null;
   const logoUrl =
     values?.logoUrl === undefined || values?.logoUrl === null
       ? undefined
@@ -229,16 +224,10 @@ export async function updateOwnedClubProfile(clubId, values) {
     throw new Error("Enter the club Instagram handle.");
   }
 
-  if (
-    memberApplicationUrl &&
-    !/^https?:\/\/[^\s]+$/.test(memberApplicationUrl)
-  ) {
+  if (memberApplicationUrl && !isSafeExternalHref(memberApplicationUrl)) {
     throw new Error("Enter a valid member application link.");
   }
-  if (
-    execApplicationUrl &&
-    !/^https?:\/\/[^\s]+$/.test(execApplicationUrl)
-  ) {
+  if (execApplicationUrl && !isSafeExternalHref(execApplicationUrl)) {
     throw new Error("Enter a valid executive application link.");
   }
 
@@ -256,10 +245,11 @@ export async function updateOwnedClubProfile(clubId, values) {
     p_meeting_location: meetingLocation,
     p_member_application_url: memberApplicationUrl,
     p_exec_application_url: execApplicationUrl,
+    p_owner_names: ownerNames,
   };
 
   const { data, error } = await supabase.rpc(
-    "update_owned_club_profile_with_application_urls",
+    "update_owned_club_profile_with_owner_names",
     rpcArgs,
   );
 
@@ -270,12 +260,12 @@ export async function updateOwnedClubProfile(clubId, values) {
     );
   }
 
-  return await withResolvedLogo(data);
+  return withResolvedLogo(data);
 }
 
 /**
- * Owner archive via secure RPC. Archived clubs remain available for
- * re-registration.
+ * Owner or site-admin archive via secure RPC. Archived clubs remain
+ * available for re-registration.
  */
 export async function archiveOwnedClub(clubId) {
   const { data, error } = await supabase.rpc("archive_owned_club", {

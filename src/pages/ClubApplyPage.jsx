@@ -20,15 +20,17 @@ import {
   deleteClubLogo,
   uploadNewClubLogo,
 } from "../services/clubLogos";
-import { submitClubRegistrationApplication } from "../services/clubRequests";
+import { isClubNameTaken, submitClubRegistrationApplication } from "../services/clubRequests";
 import { isValidPdsbEmail, normalizePdsbEmail } from "../utils/clubPermissions";
-import { getErrorMessage } from "../utils/errors";
+import { getErrorMessage, CLUB_NAME_TAKEN_MESSAGE } from "../utils/errors";
+import { validateOptionalHttpsUrl, validateOwnerNames } from "../utils/validation";
 
 const INITIAL = {
   proposed_name: "",
   description: "",
   student_benefit: "",
   leader_details: "",
+  owner_names: "",
   public_email: "",
   instagram_handle: "",
   member_application_url: "",
@@ -43,15 +45,6 @@ function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
 }
 
-function isValidHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export function ClubApplyPage() {
   const { user, profile } = useAuth();
   const [values, setValues] = useState(INITIAL);
@@ -63,18 +56,32 @@ export function ClubApplyPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [successId, setSuccessId] = useState(null);
-  const successRef = useRef(null);
+  const [statusTick, setStatusTick] = useState(0);
+  const alertRef = useRef(null);
 
   useEffect(() => {
-    if (successId) {
-      const notification = successRef.current;
-      if (notification) {
-        const top =
-          window.scrollY + notification.getBoundingClientRect().top - 96;
-        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-      }
-    }
-  }, [successId]);
+    if (!statusTick) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+      alertRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [statusTick]);
+
+  function revealStatus() {
+    setStatusTick((tick) => tick + 1);
+  }
+
+  function showError(message) {
+    setSuccessId(null);
+    setError(message);
+    revealStatus();
+  }
 
   const respondentEmail = profile?.email || user?.email || "";
 
@@ -111,26 +118,25 @@ export function ClubApplyPage() {
     if (values.leader_details.trim().length < 5) {
       errors.leader_details = "Include each leader’s full name and grade.";
     }
+    const ownerNamesError = validateOwnerNames(values.owner_names);
+    if (ownerNamesError) {
+      errors.owner_names = ownerNamesError;
+    }
     if (!isValidEmail(values.public_email)) {
       errors.public_email = "Enter a valid public club email.";
     }
     if (!values.instagram_handle.trim()) {
       errors.instagram_handle = "Enter the club Instagram handle.";
     }
-    if (
-      values.member_application_url.trim() &&
-      !isValidHttpUrl(values.member_application_url.trim())
-    ) {
-      errors.member_application_url =
-        "Enter a valid member application link.";
-    }
-    if (
-      values.exec_application_url.trim() &&
-      !isValidHttpUrl(values.exec_application_url.trim())
-    ) {
-      errors.exec_application_url =
-        "Enter a valid executive application link.";
-    }
+    const memberUrlError = validateOptionalHttpsUrl(
+      values.member_application_url,
+      { label: "member application link" },
+    );
+    if (memberUrlError) errors.member_application_url = memberUrlError;
+    const execUrlError = validateOptionalHttpsUrl(values.exec_application_url, {
+      label: "executive application link",
+    });
+    if (execUrlError) errors.exec_application_url = execUrlError;
 
     if (supervisorName.trim().length < 2) {
       errors.supervisor_name = "Enter the teacher’s full name.";
@@ -157,7 +163,22 @@ export function ClubApplyPage() {
     const { errors, email } = validate();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
-      setError("Please fix the highlighted fields before submitting.");
+      showError("Please fix the highlighted fields before submitting.");
+      return;
+    }
+
+    try {
+      if (await isClubNameTaken(values.proposed_name)) {
+        setFieldErrors({
+          proposed_name: CLUB_NAME_TAKEN_MESSAGE,
+        });
+        showError(CLUB_NAME_TAKEN_MESSAGE);
+        return;
+      }
+    } catch (checkError) {
+      showError(
+        getErrorMessage(checkError, "Could not verify the club name."),
+      );
       return;
     }
 
@@ -188,6 +209,7 @@ export function ClubApplyPage() {
         description: values.description,
         studentBenefit: values.student_benefit,
         leaderDetails: values.leader_details,
+        ownerNames: values.owner_names,
         teacherSupervisorEmails: [email],
         clubContactInformation: values.public_email.trim().toLowerCase(),
         instagramHandle: values.instagram_handle.trim().replace(/^@+/, ""),
@@ -204,6 +226,7 @@ export function ClubApplyPage() {
       });
 
       setSuccessId(requestId);
+      revealStatus();
       setValues(INITIAL);
       setSupervisorName("");
       setSupervisorEmail("");
@@ -217,7 +240,7 @@ export function ClubApplyPage() {
       if (uploadedLogoPath) {
         await deleteClubLogo(uploadedLogoPath);
       }
-      setError(
+      showError(
         getErrorMessage(submitError, "Could not submit your club application."),
       );
     } finally {
@@ -227,21 +250,23 @@ export function ClubApplyPage() {
 
   return (
     <div className="page narrow-page">
+      <div ref={alertRef} className="club-apply-status">
+        {error ? <ErrorMessage>{error}</ErrorMessage> : null}
+
+        {successId ? (
+          <div className="alert alert--success" role="status">
+            <strong>Application submitted</strong>
+            <p>
+              Your new club application was submitted successfully.{" "}
+              <Link className="text-link" to="/my-requests/applications">
+                View my requests
+              </Link>
+            </p>
+          </div>
+        ) : null}
+      </div>
+
       <ClubApplyNotice accountEmail={respondentEmail} />
-
-      {error ? <ErrorMessage>{error}</ErrorMessage> : null}
-
-      {successId ? (
-        <div ref={successRef} className="alert alert--success" role="status">
-          <strong>Application submitted</strong>
-          <p>
-            Your new club application was submitted successfully.{" "}
-            <Link className="text-link" to="/my-requests/applications">
-              View my requests
-            </Link>
-          </p>
-        </div>
-      ) : null}
 
       <form className="stack" onSubmit={handleSubmit} noValidate>
         <div className="panel form-stack">
@@ -292,6 +317,19 @@ export function ClubApplyPage() {
             disabled={submitting}
           />
 
+          <TextArea
+            id="owner_names"
+            name="owner_names"
+            label="Names of all club owners"
+            value={values.owner_names}
+            onChange={updateField}
+            error={fieldErrors.owner_names}
+            rows={3}
+            required
+            disabled={submitting}
+            hint="List the full name of every owner. A club may have at most three owners."
+          />
+
           <TextInput
             id="public_email"
             name="public_email"
@@ -324,7 +362,7 @@ export function ClubApplyPage() {
             onChange={updateField}
             error={fieldErrors.member_application_url}
             disabled={submitting}
-            hint="Optional"
+            hint="Optional. Use an https:// link."
           />
 
           <TextInput
@@ -336,7 +374,7 @@ export function ClubApplyPage() {
             onChange={updateField}
             error={fieldErrors.exec_application_url}
             disabled={submitting}
-            hint="Optional"
+            hint="Optional. Use an https:// link."
           />
 
           <fieldset className="form-field meeting-day-picker">

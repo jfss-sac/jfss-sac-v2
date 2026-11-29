@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -76,6 +77,11 @@ export function MyAnnouncementsPage({ embedded = false }) {
           </Link>
         </header>
       ) : null}
+
+      <p className="muted">
+        Once posted, an announcement stays up through Sunday, then comes down
+        at midnight.
+      </p>
 
       {notice ? (
         <div className="alert alert--success" role="status">
